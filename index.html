@@ -265,6 +265,15 @@ html.has-badge .toast{bottom:calc(170px + env(safe-area-inset-bottom))}
 .num:focus{border-color:#C7D2FF;background:#fff}
 .pd-slash{color:#C3CBDA;margin:0 2px}
 .kind-tag{font-size:11px;color:#7C879E;background:#F2F4F9;border-radius:7px;padding:2px 6px;white-space:nowrap}
+.cat-block{padding:10px 2px;border-bottom:1px solid #F1F4FA}
+.cat-block:last-of-type{border-bottom:0}
+.cat-line{display:flex;align-items:center}
+.cat-line > * + *{margin-left:8px}
+.cat-line .input{flex:1;min-width:0}
+.cat-sub{display:flex;align-items:center;margin-top:7px;font-size:12.5px;color:#6B768E}
+.cat-sub > * + *{margin-left:10px}
+.switch{display:inline-flex;align-items:center;cursor:pointer}
+.switch input{width:16px;height:16px;margin:0 5px 0 0;accent-color:#4C6FFF}
 .badge{
   font-size:11.5px;font-weight:600;color:#8DF0C2;background:rgba(23,166,115,.22);
   border-radius:8px;padding:3px 8px;margin-left:8px
@@ -494,8 +503,8 @@ const AVAIL_W = 527;
 function planDoc(model) {
   const secs = (model.sections || []).filter((s) => s.items && s.items.length);
   const combos = [
-    [10.5, 1.95], [10.5, 1.85], [10.5, 1.75], [10.5, 1.62], [10.5, 1.5], [10.5, 1.4], [10.5, 1.3], [10.5, 1.2],
-    [10, 1.2], [10, 1.1], [9.5, 1.1], [9.5, 1.0], [9, 1.0]
+    [12, 1.62], [12, 1.5], [12, 1.4], [11.5, 1.45], [11.5, 1.35], [11, 1.4], [11, 1.3],
+    [10.5, 1.35], [10.5, 1.25], [10, 1.2], [9.5, 1.1], [9, 1.0]
   ];
 
   function estimate(fs, mul) {
@@ -506,9 +515,9 @@ function planDoc(model) {
       h += 12 * mul * K + 4 + 6;        // 【分类】小标题
       for (const it of s.items) {
         const len = ("□ " + it.text).length;
-        const per = Math.max(10, Math.floor(AVAIL_W / fs));
+        const per = Math.max(9, Math.floor(AVAIL_W / fs));
         const lines = Math.max(1, Math.ceil(len / per));
-        h += lines * fs * mul * K + 3;
+        h += lines * fs * 1.22 * mul * K + 4;
       }
     }
     h += 12 * mul * K + 8 + 8;          // 全部完成确认
@@ -545,7 +554,13 @@ function renderHomeworkDoc(model) {
   for (const sec of secs) {
     blocks.push({ text: "【" + sec.name + "】", bold: true, size: Math.round(fs * 2) + 3, align: "left", before: 170, after: 40, line: line, keepNext: true });
     for (const it of sec.items) {
-      blocks.push({ text: "□ " + it.text, size: sz, align: "left", after: 30, line: line });
+      blocks.push({
+        runs: [
+          { text: "□", size: Math.round(sz * 1.25) },
+          { text: " " + it.text, size: sz }
+        ],
+        align: "left", after: 40, line: line
+      });
     }
   }
 
@@ -564,7 +579,7 @@ function renderHomeworkDoc(model) {
   'use strict';
 
   var KEY = 'hw_board_v2';
-  var VERSION = 'v1.4 · 2026-12-01';
+  var VERSION = 'v1.5 · 2026-12-01';
   var WEEK = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
   var MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
@@ -619,8 +634,8 @@ function renderHomeworkDoc(model) {
         { id: 'yw', name: '语文', kind: 'normal', rows: 1 },
         { id: 'sx', name: '数学', kind: 'normal', rows: 1 },
         { id: 'yy', name: '英语', kind: 'normal', rows: 1 },
-        { id: 'lz', name: '每日练字', kind: 'minutes' },
-        { id: 'xes1', name: '学而思·固定项', kind: 'pageDay' },
+        { id: 'lz', name: '每日练字', kind: 'minutes', daily: true },
+        { id: 'xes1', name: '学而思·固定项', kind: 'pageDay', daily: true },
         { id: 'xes2', name: '学而思·其他作业', kind: 'normal', rows: 2 }
       ],
       days: {}
@@ -639,6 +654,7 @@ function renderHomeworkDoc(model) {
       if (c.name.indexOf('练字') >= 0) c.kind = 'minutes';
       if (c.name.indexOf('其他作业') >= 0 && !c.rows) c.rows = 2;
       if (c.rows == null) c.rows = 1;
+      if (c.daily == null) c.daily = c.kind !== 'normal';
     });
     s.v = 2;
     return s;
@@ -679,8 +695,9 @@ function renderHomeworkDoc(model) {
   }
 
   function seedItems(cat) {
-    if (cat.kind === 'minutes') return [{ t: '练字', m: '20' }];
-    if (cat.kind === 'pageDay') return [{ t: '数感小超市', p: '', d: '' }];
+    var daily = cat.daily !== false;
+    if (cat.kind === 'minutes') return daily ? [{ t: '练字', m: '20' }] : [{ t: '' }];
+    if (cat.kind === 'pageDay') return daily ? [{ t: '数感小超市', p: '', d: '' }] : [{ t: '' }];
     var n = cat.rows == null ? 1 : cat.rows, out = [];
     for (var i = 0; i < n; i++) out.push({ t: '' });
     return out;
@@ -1396,7 +1413,7 @@ function renderHomeworkDoc(model) {
 
     var save = h('button', {
       class: 'btn secondary', style: 'height:50px;width:100%;margin-top:10px',
-      text: '保存到手机'
+      text: shareOk ? '保存到手机' : '保存到手机（再去微信发送）'
     });
     save.addEventListener('click', function () {
       closeSheet();
@@ -1413,7 +1430,7 @@ function renderHomeworkDoc(model) {
     if (!shareOk) {
       box.appendChild(h('div', {
         class: 'hint', style: 'margin-top:12px',
-        text: '这个浏览器不支持直接调起分享。保存到手机后，在微信里点「+」→ 文件 → 从「下载」里选它发送。'
+        text: '这个浏览器不支持直接分享文件。保存后走这三步：微信 →「+」→ 文件 → 手机存储 → Download → 选「' + f.name + '」。'
       }));
     }
     box.appendChild(h('div', {
@@ -1444,7 +1461,12 @@ function renderHomeworkDoc(model) {
       URL.revokeObjectURL(url);
       if (a.parentNode) a.parentNode.removeChild(a);
     }, 4000);
-    toast('已生成：' + name);
+    var standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+    if (standalone) {
+      toast('已保存。没看到提示的话，去「文件管理 → 下载」里找：' + name);
+    } else {
+      toast('已生成：' + name);
+    }
   }
 
   /* ---------------- 弹层 ---------------- */
@@ -1552,20 +1574,37 @@ function renderHomeworkDoc(model) {
         d.sections.forEach(function (s) { if (s.catId === c.id) s.name = v; });
         save(); renderBoard();
       });
-      list.appendChild(h('div', { class: 'list-row' }, [
-        inp,
-        h('span', { class: 'kind-tag', text: c.kind === 'pageDay' ? '页/天' : (c.kind === 'minutes' ? '分钟' : '普通') }),
-        h('button', {
-          class: 'tool del', text: '×', title: '删除分类', onclick: function () {
-            var d0 = ensureDay(currentISO);
-            var sec = d0.sections.filter(function (s) { return s.catId === c.id; })[0];
-            var used = sec && sec.items.some(isFilled);
-            if (!confirm('删除分类「' + c.name + '」？' + (used ? '今天的相关作业也会一起删除。' : ''))) return;
-            state.cats = state.cats.filter(function (x) { return x.id !== c.id; });
-            if (sec) d0.sections = d0.sections.filter(function (s) { return s.catId !== c.id; });
-            save(); openSettings(); renderBoard();
-          }
-        })
+      var dailyBox = null;
+      if (c.kind !== 'normal') {
+        var cb = h('input', { type: 'checkbox' });
+        cb.checked = c.daily !== false;
+        cb.addEventListener('change', function () {
+          c.daily = cb.checked;
+          saveNow();
+          toast(cb.checked ? '以后每天自动带出' : '以后新的一天不再自动带出');
+        });
+        dailyBox = h('label', { class: 'switch' }, [cb, h('span', { text: '每天自动带出' })]);
+      }
+
+      var delBtn = h('button', {
+        class: 'tool del', text: '×', title: '删除分类',
+        onclick: function () {
+          var d0 = ensureDay(currentISO);
+          var sec = d0.sections.filter(function (s) { return s.catId === c.id; })[0];
+          var used = sec && sec.items.some(isFilled);
+          if (!confirm('删除分类「' + c.name + '」？' + (used ? '今天的相关作业也会一起删除。' : ''))) return;
+          state.cats = state.cats.filter(function (x) { return x.id !== c.id; });
+          if (sec) d0.sections = d0.sections.filter(function (s) { return s.catId !== c.id; });
+          save(); openSettings(); renderBoard();
+        }
+      });
+
+      list.appendChild(h('div', { class: 'cat-block' }, [
+        h('div', { class: 'cat-line' }, [inp, delBtn]),
+        h('div', { class: 'cat-sub' }, [
+          h('span', { class: 'kind-tag', text: c.kind === 'pageDay' ? '页/天' : (c.kind === 'minutes' ? '分钟' : '普通') }),
+          dailyBox
+        ])
       ]));
     });
     list.appendChild(h('button', {
