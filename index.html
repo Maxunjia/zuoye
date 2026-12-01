@@ -1,0 +1,1681 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F2F5FA">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="作业任务板">
+<meta name="format-detection" content="telephone=no">
+<title>今日作业任务板</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<style>
+:root{
+  --bg:#F2F5FA; --card:#FFFFFF; --ink:#16203A; --muted:#7C879E; --line:#E7EBF3;
+  --brand:#4C6FFF; --brand-2:#6C86FF; --brand-soft:#EDF1FF; --ok:#17A673; --danger:#E5484D;
+  --shadow:0 2px 12px rgba(23,35,74,.06), 0 1px 2px rgba(23,35,74,.04);
+  --radius:18px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px;line-height:1.5;padding-bottom:calc(92px + env(safe-area-inset-bottom));
+  overscroll-behavior-y:contain;
+}
+button{font-family:inherit;font-size:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+body{touch-action:manipulation}
+.ver{text-align:center;color:#B6BFD0;font-size:12px;padding:14px 0 4px;letter-spacing:.4px}
+
+/* ---------- 粘贴识别 ---------- */
+.paste-card{padding:14px;border:1px dashed #C9D4F5;background:#F7F9FF}
+.paste-card-t{font-weight:700;font-size:15px;color:var(--brand)}
+.paste-card-s{font-size:12.5px;color:var(--muted);margin-top:3px}
+.paste-input{
+  width:100%;min-height:170px;border:1px solid var(--line);background:#FBFCFE;border-radius:14px;
+  padding:12px 13px;font-size:15px;line-height:1.6;outline:none;resize:vertical;margin-top:8px;
+  font-family:inherit
+}
+.paste-input:focus{border-color:#C7D2FF;background:#fff}
+.paste-block{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:10px 0}
+.paste-block-head{display:flex;align-items:center}
+.paste-block-head > * + *{margin-left:8px}
+.cat-select{height:34px;border-radius:9px;border:1px solid var(--line);background:#F7F9FF;padding:0 8px;font-size:14px;color:var(--ink);outline:none}
+.paste-item{font-size:14px;color:#39445C;line-height:1.6;padding:1px 0}
+.sheet-footer{position:sticky;bottom:0;background:#fff;padding:10px 0 4px;margin-top:6px}
+.sheet-footer .btn{width:100%}
+input,textarea{font-family:inherit;font-size:16px;color:inherit}
+.app{max-width:680px;margin:0 auto;padding:0 14px}
+
+/* ---------- 顶栏 ---------- */
+.topbar{
+  position:sticky;top:0;z-index:20;
+  background:rgba(242,245,250,.86);backdrop-filter:saturate(180%) blur(14px);
+  -webkit-backdrop-filter:saturate(180%) blur(14px);
+  border-bottom:1px solid rgba(231,235,243,.9);
+  padding:calc(10px + env(safe-area-inset-top)) 0 10px;
+}
+.topbar .row{display:flex;align-items:center;max-width:680px;margin:0 auto;padding:0 14px}
+.topbar .row > * + *{margin-left:10px}
+.brand{font-size:19px;font-weight:700;letter-spacing:.5px}
+.brand small{display:block;font-size:11px;font-weight:500;color:var(--muted);letter-spacing:1.2px;margin-top:1px}
+.spacer{flex:1}
+.icon-btn{
+  width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+  background:#fff;box-shadow:var(--shadow);color:#3A4763;font-size:18px
+}
+.icon-btn:active{transform:scale(.96)}
+.datebar{display:flex;align-items:center;max-width:680px;margin:10px auto 0;padding:0 14px}
+.datebar > * + *{margin-left:8px}
+.date-main{
+  flex:1;display:flex;align-items:center;justify-content:space-between;
+  background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:9px 12px;min-height:44px
+}
+.date-main{min-width:0}
+.date-main .d{font-size:16px;font-weight:600;white-space:nowrap}
+.pick-hint{white-space:nowrap}
+@media (max-width:380px){.pick-hint{display:none}}
+.date-main .w{font-size:12px;color:var(--muted);margin-left:6px}
+.chip{
+  height:34px;padding:0 12px;border-radius:10px;background:var(--brand-soft);color:var(--brand);
+  font-size:13px;font-weight:600;display:flex;align-items:center
+}
+.chip.ghost{background:#fff;box-shadow:var(--shadow);color:#3A4763}
+.chip:active{transform:scale(.97)}
+
+/* ---------- 卡片 ---------- */
+.board{padding-top:12px;display:flex;flex-direction:column}
+.board > * + *{margin-top:12px}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px 12px 8px;overflow:hidden}
+.card-head{display:flex;align-items:center;padding:2px 4px 8px}
+.card-head > * + *{margin-left:8px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--brand);flex:none}
+.card-title{font-size:16px;font-weight:700;letter-spacing:.3px}
+.card-count{font-size:12px;color:var(--muted);background:#F4F6FB;border-radius:8px;padding:1px 7px;margin-left:2px}
+.add-mini{margin-left:auto;color:var(--brand);font-size:14px;font-weight:600;padding:6px 8px;border-radius:10px}
+.add-mini:active{background:var(--brand-soft)}
+
+.item{display:flex;align-items:flex-start;padding:2px 0;border-top:1px solid #F3F5FA}
+.item > * + *{margin-left:6px}
+.item:first-of-type{border-top:0}
+.box{flex:none;width:17px;height:17px;border:1.5px solid #C6CEDF;border-radius:5px;margin-top:7px;margin-left:2px}
+.item-body{flex:1;min-width:0;padding:1px 0}
+.item textarea{
+  width:100%;border:0;background:transparent;resize:none;padding:4px 0;line-height:1.4;
+  min-height:30px;overflow:hidden;outline:none;display:block
+}
+.item textarea::placeholder{color:#B9C2D4}
+.note-wrap{padding:0 0 4px 0}
+.note-input{
+  width:100%;border:0;border-bottom:1px dashed #DDE3EF;background:transparent;
+  font-size:13.5px;color:#5B6880;padding:3px 0;outline:none;border-radius:0
+}
+.note-input::placeholder{color:#B9C2D4}
+.item-tools{display:flex;flex-direction:row;align-items:center;gap:0;padding-top:1px}
+.tool{
+  width:27px;height:27px;border-radius:9px;display:flex;align-items:center;justify-content:center;
+  color:#AFB8CA;font-size:14px
+}
+.tool:active{background:#F1F4FA;color:#5B6880}
+.tool.del:active{color:var(--danger)}
+.add-line{
+  width:100%;height:40px;border-radius:12px;border:1px dashed #D8DFEC;color:var(--brand);
+  font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;margin:6px 0 6px
+}
+.add-line:active{background:var(--brand-soft)}
+.empty-tip{font-size:13px;color:#B0BACD;padding:2px 4px 8px}
+
+/* 备注卡 */
+.card.plain{padding-bottom:12px}
+.remark{width:100%;border:0;background:transparent;resize:none;min-height:52px;outline:none;padding:2px 4px;line-height:1.6}
+.remark::placeholder{color:#B9C2D4}
+.time-row{display:flex;padding:0 4px 4px}
+.time-row > * + *{margin-left:10px}
+.time-cell{flex:1;background:#F6F8FC;border-radius:12px;padding:7px 10px}
+.time-cell label{display:block;font-size:11px;color:var(--muted);margin-bottom:1px}
+.time-cell input{border:0;background:transparent;width:100%;outline:none;font-size:15px;padding:0}
+
+/* ---------- 底栏 ---------- */
+.actionbar{
+  position:fixed;left:0;right:0;bottom:0;z-index:30;
+  background:rgba(255,255,255,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-top:1px solid var(--line);
+  padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+}
+.actionbar .inner{max-width:680px;margin:0 auto;display:flex}
+.actionbar .inner > * + *{margin-left:10px}
+.btn{
+  height:50px;border-radius:15px;display:flex;align-items:center;justify-content:center;gap:6px;
+  font-size:16px;font-weight:600;flex:1
+}
+.btn.primary{background:linear-gradient(180deg,var(--brand-2),var(--brand));color:#fff;box-shadow:0 6px 16px rgba(76,111,255,.28)}
+.btn.secondary{background:#fff;box-shadow:var(--shadow);color:#2E3A55;flex:.62}
+.btn:active{transform:scale(.985)}
+.btn[disabled]{opacity:.5}
+
+/* ---------- 弹层 ---------- */
+.mask{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(16,24,40,.42);z-index:40;opacity:0;pointer-events:none;transition:opacity .22s}
+.mask.show{opacity:1;pointer-events:auto}
+.sheet{
+  position:fixed;left:0;right:0;bottom:0;z-index:41;background:#fff;border-radius:22px 22px 0 0;
+  max-height:90vh;display:flex;flex-direction:column;transform:translateY(102%);transition:transform .28s cubic-bezier(.32,.72,0,1);
+  box-shadow:0 -8px 30px rgba(16,24,40,.16)
+}
+.sheet.show{transform:translateY(0)}
+.sheet-head{display:flex;align-items:center;gap:10px;padding:16px 18px 10px}
+.sheet-title{font-size:17px;font-weight:700}
+.sheet-body{overflow:auto;padding:0 18px calc(18px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+.sheet .close{width:32px;height:32px;border-radius:50%;background:#F2F4F9;color:#66708A;display:flex;align-items:center;justify-content:center;font-size:16px;margin-left:auto}
+
+.list-row{display:flex;align-items:center;padding:13px 2px;border-bottom:1px solid #F1F4FA}
+.list-row > * + *{margin-left:10px}
+.list-row:last-child{border-bottom:0}
+.list-row .t{font-weight:600;font-size:15px}
+.list-row .s{font-size:12.5px;color:var(--muted);margin-top:1px}
+.list-row .chev{color:#C3CBDA;margin-left:auto}
+.list-row:active{background:#FAFBFE}
+
+.field{margin:14px 0}
+.field label{display:block;font-size:12.5px;color:var(--muted);margin:0 0 6px 2px}
+.input{
+  width:100%;height:46px;border-radius:13px;border:1px solid var(--line);background:#FBFCFE;
+  padding:0 13px;outline:none;font-size:16px
+}
+.input:focus{border-color:#C7D2FF;background:#fff}
+
+/* 预览 */
+.preview-wrap{position:fixed;top:0;right:0;bottom:0;left:0;z-index:50;background:#39404E;display:none;flex-direction:column}
+.preview-wrap.show{display:flex}
+.preview-top{
+  display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;color:#fff
+}
+.preview-top .t{font-size:15px;font-weight:600}
+.preview-top .x{margin-left:auto;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;display:flex;align-items:center;justify-content:center}
+.preview-scroll{flex:1;overflow:auto;padding:6px 14px 120px}
+.paper-scale{transform-origin:top left}#paperHolder{margin:0 auto}
+.paper{
+  width:210mm;min-height:297mm;background:#fff;color:#000;padding:12mm 12mm 10mm;
+  font-family:"SimSun","宋体","Songti SC",serif;box-shadow:0 10px 40px rgba(0,0,0,.35);
+  --fs:10.5pt;--lh:1.5
+}
+.paper h1{font-size:22pt;text-align:center;font-weight:700;margin:0 0 7mm;letter-spacing:2px}
+.paper .meta{font-size:var(--fs);margin-bottom:2.4mm;line-height:var(--lh)}
+.paper .sec{margin-top:4mm;font-size:calc(var(--fs) + 1pt);font-weight:700;line-height:var(--lh)}
+.paper .row{font-size:var(--fs);line-height:var(--lh);padding-left:2px}
+.paper .row .bx{margin-right:4px}
+.paper .sign{margin-top:5mm;font-size:calc(var(--fs) + 1pt);font-weight:700;line-height:var(--lh)}
+.preview-actions{
+  position:absolute;left:0;right:0;bottom:0;display:flex;padding:12px 14px calc(12px + env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,rgba(57,64,78,0),rgba(57,64,78,.92) 40%)
+}
+.preview-actions .btn{height:48px}
+.preview-actions > * + *{margin-left:10px}
+
+/* 提示 */
+.toast{
+  position:fixed;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translate(-50%,10px);
+  background:rgba(22,32,58,.92);color:#fff;font-size:14px;padding:10px 16px;border-radius:12px;
+  opacity:0;pointer-events:none;transition:all .22s;z-index:60;max-width:86vw;text-align:center
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.banner{
+  background:#FFF6E5;border:1px solid #FFE0A8;color:#8A5A00;font-size:12.5px;border-radius:12px;
+  padding:8px 12px;margin:10px 0 0;line-height:1.5
+}
+.hint{font-size:12.5px;color:var(--muted);line-height:1.6;margin:8px 2px}
+.seg{display:flex;background:#F2F4F9;border-radius:12px;padding:3px;margin:10px 0}
+.seg button{flex:1;height:36px;border-radius:9px;font-size:14px;font-weight:600;color:#6B768E}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(16,24,40,.12)}
+
+@media print{
+  @page{size:A4;margin:0}
+  body{background:#fff;padding:0}
+  .topbar,.actionbar,.mask,.sheet,.preview-wrap,.toast,#appRoot{display:none !important}
+  #printArea{display:block !important}
+  #printArea .paper{box-shadow:none;width:210mm;min-height:0;padding:19mm;margin:0}
+}
+/* 右下角有 Netlify 角标时，底部按钮整体上移，避免被盖住 */
+html.has-badge .actionbar{padding-bottom:calc(10px + env(safe-area-inset-bottom) + 64px)}
+html.has-badge .preview-actions{padding-bottom:calc(12px + env(safe-area-inset-bottom) + 64px)}
+html.has-badge .toast{bottom:calc(170px + env(safe-area-inset-bottom))}
+
+#printArea{display:none}
+
+/* 打印时临时把整页切成"只有作业单"（WebView 打印不认 @media 时的兜底） */
+.printing #appRoot,
+.printing .preview-wrap,
+.printing .mask,
+.printing .sheet,
+.printing .toast{display:none !important}
+.printing body{background:#fff;padding:0}
+.printing #printArea{display:block !important}
+.printing #printArea .paper{width:auto;min-height:0;padding:10mm;box-shadow:none;margin:0}
+/* ---------- 新增：页/天、分钟、标签、页数徽标 ---------- */
+.pd-row,.mn-row{display:flex;align-items:center;font-size:13px;color:#6B768E;padding:2px 0 6px}
+.pd-row > * + *,.mn-row > * + *{margin-left:5px}
+.num{
+  width:46px;height:30px;border-radius:8px;background:#F5F7FB;border:1px solid #E7EBF3;
+  text-align:center;padding:0;font-size:14px;color:#16203A;outline:none
+}
+.num:focus{border-color:#C7D2FF;background:#fff}
+.pd-slash{color:#C3CBDA;margin:0 2px}
+.kind-tag{font-size:11px;color:#7C879E;background:#F2F4F9;border-radius:7px;padding:2px 6px;white-space:nowrap}
+.badge{
+  font-size:11.5px;font-weight:600;color:#8DF0C2;background:rgba(23,166,115,.22);
+  border-radius:8px;padding:3px 8px;margin-left:8px
+}
+.badge.warn{color:#FFD08A;background:rgba(242,153,74,.22)}
+
+</style>
+</head>
+<body>
+<div id="appRoot">
+  <header class="topbar">
+    <div class="row">
+      <div class="brand">作业任务板<small>DAILY HOMEWORK</small></div>
+      <div class="spacer"></div>
+      <button class="icon-btn" id="menuBtn" aria-label="更多">⋯</button>
+    </div>
+    <div class="datebar">
+      <button class="icon-btn" id="prevDay" aria-label="前一天">‹</button>
+      <div class="date-main" id="datePick">
+        <div><span class="d" id="dateText">--</span><span class="w" id="dateWeek"></span></div>
+        <span class="pick-hint" style="font-size:12px;color:#9AA4B8">选日期</span>
+      </div>
+      <button class="icon-btn" id="nextDay" aria-label="后一天">›</button>
+      <button class="chip" id="todayBtn">今天</button>
+    </div>
+  </header>
+
+  <main class="app">
+    <div class="banner" id="storageBanner" style="display:none">当前打开方式不能保存数据（可能是直接预览文件）。请用浏览器打开，或到「备份与恢复」导出文件保存。</div>
+    <div class="board" id="sections"></div>
+    <div style="height:6px"></div>
+  </main>
+
+  <div class="actionbar">
+    <div class="inner">
+      <button class="btn secondary" id="previewBtn">预览</button>
+      <button class="btn primary" id="docxBtn">生成 Word</button>
+    </div>
+  </div>
+</div>
+
+<div class="preview-wrap" id="preview">
+  <div class="preview-top">
+    <div class="t">打印预览</div><div class="badge" id="pageBadge">1 页</div>
+    <button class="x" id="closePreview" aria-label="关闭">✕</button>
+  </div>
+  <div class="preview-scroll"><div id="paperHolder"></div></div>
+  <div class="preview-actions">
+    <button class="btn secondary" id="printBtn">打印 / 存PDF</button>
+    <button class="btn primary" id="previewDocxBtn">生成 Word</button>
+  </div>
+</div>
+
+<div class="mask" id="mask"></div>
+<div class="sheet" id="sheet">
+  <div class="sheet-head">
+    <div class="sheet-title" id="sheetTitle">更多</div>
+    <button class="close" id="sheetClose" aria-label="关闭">✕</button>
+  </div>
+  <div class="sheet-body" id="sheetBody"></div>
+</div>
+
+<div id="toast" class="toast"></div>
+<input type="date" id="dateInput" style="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0">
+<div id="printArea"></div>
+
+<script>// 极简 DOCX 生成器 + 一页版式规划，无第三方依赖，浏览器 / Node 通用
+const enc = new TextEncoder();
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function u16(n) { return [n & 255, (n >>> 8) & 255]; }
+function u32(n) { return [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255]; }
+
+function zipStore(files) {
+  const chunks = [];
+  const central = [];
+  let offset = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name);
+    const data = typeof f.data === "string" ? enc.encode(f.data) : f.data;
+    const crc = crc32(data);
+    const local = new Uint8Array([
+      0x50, 0x4b, 0x03, 0x04, ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0),
+      ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), ...u16(0),
+    ]);
+    chunks.push(local, name, data);
+    central.push({ name, crc, size: data.length, offset });
+    offset += local.length + name.length + data.length;
+  }
+  const centralStart = offset;
+  for (const c of central) {
+    const rec = new Uint8Array([
+      0x50, 0x4b, 0x01, 0x02, ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0),
+      ...u32(c.crc), ...u32(c.size), ...u32(c.size), ...u16(c.name.length), ...u16(0), ...u16(0),
+      ...u16(0), ...u16(0), ...u32(0), ...u32(c.offset),
+    ]);
+    chunks.push(rec, c.name);
+    offset += rec.length + c.name.length;
+  }
+  const eocd = new Uint8Array([
+    0x50, 0x4b, 0x05, 0x06, ...u16(0), ...u16(0), ...u16(central.length), ...u16(central.length),
+    ...u32(offset - centralStart), ...u32(centralStart), ...u16(0),
+  ]);
+  chunks.push(eocd);
+  const total = chunks.reduce((s, c) => s + c.length, 0);
+  const out = new Uint8Array(total);
+  let p = 0;
+  for (const c of chunks) { out.set(c, p); p += c.length; }
+  return out;
+}
+
+const esc = (s) => String(s == null ? "" : s)
+  .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+function documentXml(blocks, page) {
+  const body = blocks.map((b) => {
+    const pPr = [];
+    if (b.align) pPr.push('<w:jc w:val="' + b.align + '"/>');
+    const spacing = [];
+    if (b.before != null) spacing.push('w:before="' + b.before + '"');
+    if (b.after != null) spacing.push('w:after="' + b.after + '"');
+    if (b.line) spacing.push('w:line="' + b.line + '" w:lineRule="auto"');
+    if (spacing.length) pPr.push("<w:spacing " + spacing.join(" ") + "/>");
+    if (b.keepNext) pPr.push("<w:keepNext/>");
+
+    const runs = (b.runs && b.runs.length ? b.runs : [{ text: b.text || "" }]).map((r) => {
+      const rPr = [];
+      rPr.push('<w:rFonts w:ascii="宋体" w:hAnsi="宋体" w:eastAsia="宋体" w:cs="宋体"/>');
+      if (r.bold) rPr.push('<w:b w:val="1"/><w:bCs w:val="1"/>');
+      const sz = r.size || b.size || 21;
+      rPr.push('<w:sz w:val="' + sz + '"/><w:szCs w:val="' + sz + '"/>');
+      return "<w:r><w:rPr>" + rPr.join("") + '</w:rPr><w:t xml:space="preserve">' + esc(r.text) + "</w:t></w:r>";
+    }).join("");
+    return "<w:p><w:pPr>" + pPr.join("") + "</w:pPr>" + runs + "</w:p>";
+  }).join("");
+
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>' +
+    body +
+    '<w:sectPr><w:pgSz w:w="' + page.w + '" w:h="' + page.h + '"/><w:pgMar w:top="' + page.mt + '" w:right="' + page.mr +
+    '" w:bottom="' + page.mb + '" w:left="' + page.ml + '" w:header="851" w:footer="992" w:gutter="0"/><w:docGrid w:linePitch="312"/></w:sectPr></w:body></w:document>';
+}
+
+const STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+'<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+'<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="宋体" w:hAnsi="宋体" w:eastAsia="宋体" w:cs="宋体"/><w:sz w:val="21"/><w:szCs w:val="21"/><w:lang w:val="en-US" w:eastAsia="zh-CN"/></w:rPr></w:rPrDefault>' +
+'<w:pPrDefault><w:pPr><w:widowControl w:val="0"/><w:jc w:val="both"/></w:pPr></w:pPrDefault></w:docDefaults>' +
+'<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/><w:pPr><w:widowControl w:val="0"/></w:pPr><w:rPr><w:rFonts w:ascii="宋体" w:hAnsi="宋体" w:eastAsia="宋体"/><w:sz w:val="21"/></w:rPr></w:style>' +
+'</w:styles>';
+
+const CONTENT_TYPES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+'<Default Extension="xml" ContentType="application/xml"/>' +
+'<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+'<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' +
+'<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>' +
+'<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>' +
+'</Types>';
+
+const RELS = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+'<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>' +
+'<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>' +
+'</Relationships>';
+
+const DOC_RELS = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+'</Relationships>';
+
+function coreXml(title, author) {
+  const now = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">' +
+    "<dc:title>" + esc(title) + "</dc:title><dc:creator>" + esc(author) + "</dc:creator><cp:lastModifiedBy>" + esc(author) + "</cp:lastModifiedBy>" +
+    '<dcterms:created xsi:type="dcterms:W3CDTF">' + now + '</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">' + now + "</dcterms:modified>" +
+    "</cp:coreProperties>";
+}
+
+const APP_XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+'<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><Application>作业任务板</Application></Properties>';
+
+function buildDocx(blocks, opts) {
+  opts = opts || {};
+  const page = Object.assign({ w: 11906, h: 16838, mt: 680, mr: 680, mb: 680, ml: 680 }, opts.page || {});
+  const files = [
+    { name: "[Content_Types].xml", data: CONTENT_TYPES },
+    { name: "_rels/.rels", data: RELS },
+    { name: "word/document.xml", data: documentXml(blocks, page) },
+    { name: "word/styles.xml", data: STYLES },
+    { name: "word/_rels/document.xml.rels", data: DOC_RELS },
+    { name: "docProps/core.xml", data: coreXml(opts.title || "今日作业任务板", opts.author || "作业任务板") },
+    { name: "docProps/app.xml", data: APP_XML },
+  ];
+  return zipStore(files);
+}
+
+const WEEK = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+
+function weekdayOf(iso) {
+  const parts = iso.split("-").map(Number);
+  return WEEK[new Date(parts[0], parts[1] - 1, parts[2]).getDay()];
+}
+
+// A4：842pt 高，上下边距各 34pt；正文可写宽度 527pt
+const AVAIL_H = 750;
+const AVAIL_W = 527;
+
+/** 估算整页高度，挑一个既排得下、又不太小的字号/行距组合 */
+function planDoc(model) {
+  const secs = (model.sections || []).filter((s) => s.items && s.items.length);
+  const combos = [
+    [10.5, 1.95], [10.5, 1.85], [10.5, 1.75], [10.5, 1.62], [10.5, 1.5], [10.5, 1.4], [10.5, 1.3], [10.5, 1.2],
+    [10, 1.2], [10, 1.1], [9.5, 1.1], [9.5, 1.0], [9, 1.0]
+  ];
+
+  function estimate(fs, mul) {
+    const K = 1.35;                     // 宋体实际行高系数
+    let h = 16 * 1.3 + 12;              // 标题
+    h += fs * mul * K + 8;              // 日期行
+    for (const s of secs) {
+      h += 12 * mul * K + 4 + 6;        // 【分类】小标题
+      for (const it of s.items) {
+        const len = ("□ " + it.text).length;
+        const per = Math.max(10, Math.floor(AVAIL_W / fs));
+        const lines = Math.max(1, Math.ceil(len / per));
+        h += lines * fs * mul * K + 3;
+      }
+    }
+    h += 12 * mul * K + 8 + 8;          // 全部完成确认
+    h += fs * mul * K + 4;
+    h += 12 * mul * K + 6 + 8;          // 家长确认
+    h += fs * mul * K + 8;              // 备注
+    return h;
+  }
+
+  for (const c of combos) {
+    if (estimate(c[0], c[1]) <= AVAIL_H) return { fontPt: c[0], lineMul: c[1], fits: true };
+  }
+  return { fontPt: 9, lineMul: 1.0, fits: false };
+}
+
+/** 把一天的数据排成一页 A4 的 Word；sections[].items[].text 是已拼好的整句 */
+function renderHomeworkDoc(model) {
+  const plan = planDoc(model);
+  const fs = plan.fontPt;
+  const mul = plan.lineMul;
+  const sz = Math.round(fs * 2);        // 半磅
+  const line = Math.round(240 * mul);   // twips
+
+  const blocks = [];
+  blocks.push({ text: "今日作业任务板", bold: true, size: 32, align: "center", after: 180, line: 300 });
+
+  const dateText = model.dateISO
+    ? "日期：" + Number(model.dateISO.slice(5, 7)) + "月" + Number(model.dateISO.slice(8, 10)) + "日　" + weekdayOf(model.dateISO)
+    : "日期：______月____日　星期______";
+  const timeText = "　开始 " + (model.start || "____:____") + "　结束 " + (model.end || "____:____");
+  blocks.push({ text: dateText + timeText, size: sz, align: "left", after: 120, line: line });
+
+  const secs = (model.sections || []).filter((s) => s.items && s.items.length);
+  for (const sec of secs) {
+    blocks.push({ text: "【" + sec.name + "】", bold: true, size: Math.round(fs * 2) + 3, align: "left", before: 170, after: 40, line: line, keepNext: true });
+    for (const it of sec.items) {
+      blocks.push({ text: "□ " + it.text, size: sz, align: "left", after: 30, line: line });
+    }
+  }
+
+  blocks.push({ text: "【全部完成确认】上面全勾完，才能勾这里", bold: true, size: Math.round(fs * 2) + 3, align: "left", before: 220, after: 40, line: line, keepNext: true });
+  blocks.push({ text: "□ 我确认：今天所有作业已全部完成。", size: sz, align: "left", after: 20, line: line });
+
+  blocks.push({ text: "【家长确认】□ 已检查　　家长签字：____________", bold: true, size: Math.round(fs * 2) + 3, align: "left", before: 190, after: 30, line: line });
+  blocks.push({
+    text: model.remark ? "【备注/明天要带】" + model.remark : "【备注/明天要带】____________________________________",
+    size: sz, align: "left", before: 150, after: 20, line: line,
+  });
+  return buildDocx(blocks, { title: "今日作业任务板" });
+}
+
+(function () {
+  'use strict';
+
+  var KEY = 'hw_board_v2';
+  var VERSION = 'v1.2 · 2026-11-30';
+  var WEEK = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+  var MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+  function $(sel, root) { return (root || document).querySelector(sel); }
+
+  function h(tag, attrs, kids) {
+    var el = document.createElement(tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (!Object.prototype.hasOwnProperty.call(attrs, k)) continue;
+        var v = attrs[k];
+        if (v === null || v === undefined || v === false) continue;
+        if (k === 'class') el.className = v;
+        else if (k === 'text') el.textContent = v;
+        else if (k.indexOf('on') === 0) el.addEventListener(k.slice(2), v);
+        else el.setAttribute(k, v === true ? '' : v);
+      }
+    }
+    if (kids) {
+      (Array.isArray(kids) ? kids : [kids]).forEach(function (c) {
+        if (c === null || c === undefined || c === false) return;
+        el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+      });
+    }
+    return el;
+  }
+
+  function uid() { return Math.random().toString(36).slice(2, 9); }
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function isoOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function todayISO() { return isoOf(new Date()); }
+  function parseISO(iso) { var p = iso.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+  function shiftISO(iso, n) { var d = parseISO(iso); d.setDate(d.getDate() + n); return isoOf(d); }
+  function weekdayOf(iso) { return WEEK[parseISO(iso).getDay()]; }
+  function prettyDate(iso) { var d = parseISO(iso); return (d.getMonth() + 1) + '月' + d.getDate() + '日'; }
+  function fullDate(iso) { var d = parseISO(iso); return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + weekdayOf(iso); }
+
+  /* ---------------- 数据 ---------------- */
+
+  var storageOk = true;
+  var state = null;
+  var currentISO = todayISO();
+  var focusTarget = null;
+
+  function defaultState() {
+    return {
+      v: 2,
+      child: '',
+      defStart: '',
+      defEnd: '',
+      cats: [
+        { id: 'yw', name: '语文', kind: 'normal', rows: 1 },
+        { id: 'sx', name: '数学', kind: 'normal', rows: 1 },
+        { id: 'yy', name: '英语', kind: 'normal', rows: 1 },
+        { id: 'lz', name: '每日练字', kind: 'minutes' },
+        { id: 'xes1', name: '学而思·固定项', kind: 'pageDay' },
+        { id: 'xes2', name: '学而思·其他作业', kind: 'normal', rows: 2 }
+      ],
+      days: {}
+    };
+  }
+
+  function migrate(s) {
+    if (!s || !s.cats || !s.cats.length) return defaultState();
+    var names = {};
+    s.cats.forEach(function (c) { names[c.name] = true; if (!c.kind) c.kind = 'normal'; });
+    if (!names['每日练字']) {
+      s.cats.splice(3, 0, { id: 'lz', name: '每日练字', kind: 'minutes' });
+    }
+    s.cats.forEach(function (c) {
+      if (c.name.indexOf('固定项') >= 0 && c.kind === 'normal') c.kind = 'pageDay';
+      if (c.name.indexOf('练字') >= 0) c.kind = 'minutes';
+      if (c.name.indexOf('其他作业') >= 0 && !c.rows) c.rows = 2;
+      if (c.rows == null) c.rows = 1;
+    });
+    s.v = 2;
+    return s;
+  }
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) {
+        var old = localStorage.getItem('hw_board_v1');
+        if (old) return migrate(JSON.parse(old));
+        return null;
+      }
+      return migrate(JSON.parse(raw));
+    } catch (e) {
+      storageOk = false;
+      return null;
+    }
+  }
+
+  var saveTimer = null;
+
+  function saveNow() {
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+      if (localStorage.getItem('hw_board_v1')) localStorage.removeItem('hw_board_v1');
+    } catch (e) {
+      storageOk = false;
+      var b = $('#storageBanner');
+      if (b) b.style.display = 'block';
+    }
+  }
+
+  function save() {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveNow, 250);
+  }
+
+  function seedItems(cat) {
+    if (cat.kind === 'minutes') return [{ t: '练字', m: '20' }];
+    if (cat.kind === 'pageDay') return [{ t: '数感小超市', p: '', d: '' }];
+    var n = cat.rows == null ? 1 : cat.rows, out = [];
+    for (var i = 0; i < n; i++) out.push({ t: '' });
+    return out;
+  }
+
+  function newDay(iso) {
+    return {
+      date: iso,
+      start: state.defStart || '',
+      end: state.defEnd || '',
+      remark: '',
+      sections: state.cats.map(function (c) {
+        return { catId: c.id, name: c.name, kind: c.kind || 'normal', items: seedItems(c) };
+      })
+    };
+  }
+
+  function ensureDay(iso) {
+    if (!state.days[iso]) state.days[iso] = newDay(iso);
+    var d = state.days[iso];
+    var have = {};
+    d.sections.forEach(function (s) {
+      if (!s.kind) s.kind = 'normal';
+      have[s.catId || s.name] = true;
+    });
+    state.cats.forEach(function (c) {
+      if (!have[c.id]) {
+        var byName = d.sections.filter(function (s) { return s.name === c.name; })[0];
+        if (byName) { byName.catId = c.id; byName.kind = c.kind; }
+        else d.sections.push({ catId: c.id, name: c.name, kind: c.kind || 'normal', items: seedItems(c) });
+      }
+    });
+    return d;
+  }
+
+  function isFilled(it) { return !!(it && (it.t || '').trim()); }
+
+  function dayCount(d) {
+    var n = 0;
+    d.sections.forEach(function (s) { s.items.forEach(function (it) { if (isFilled(it)) n++; }); });
+    return n;
+  }
+
+  function itemText(kind, it) {
+    var t = (it.t || '').trim();
+    var s = t;
+    if (kind === 'pageDay') s = t + '：第' + ((it.p || '').trim() || '____') + '页 / 第' + ((it.d || '').trim() || '____') + '天';
+    else if (kind === 'minutes') s = t + ' ' + ((it.m || '').trim() || '____') + '分钟';
+    var note = (it.n || '').trim();
+    if (note) s += '（' + note + '）';
+    return s;
+  }
+
+  function paperModel(iso) {
+    var d = ensureDay(iso);
+    var sections = [];
+    d.sections.forEach(function (s) {
+      var items = s.items.filter(isFilled).map(function (it) {
+        return { text: itemText(s.kind, it) };
+      });
+      if (items.length) sections.push({ name: s.name, items: items });
+    });
+    return {
+      dateISO: iso,
+      start: d.start,
+      end: d.end,
+      child: state.child || '',
+      remark: (d.remark || '').trim(),
+      sections: sections
+    };
+  }
+
+  /* ---------------- 粘贴识别 ---------------- */
+
+  var CAT_ALIAS = [['练字', '每日练字'], ['学而思', '学而思·其他作业'], ['固定项', '学而思·固定项']];
+
+  function stripEmoji(s) {
+    return String(s).replace(/[\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D]|[\uD83C-\uDBFF][\uDC00-\uDFFF]/g, '');
+  }
+
+  function cleanLine(line) {
+    return stripEmoji(line)
+      .replace(/\u00A0|\u3000/g, ' ')
+      .replace(/^[\s·•*#>~\-—【「『\[]+/, '')
+      .replace(/[】」』\]\s]+$/, '');
+  }
+
+  function matchCat(line) {
+    for (var i = 0; i < state.cats.length; i++) {
+      var n = state.cats[i].name;
+      if (line.indexOf(n) === 0) return { cat: state.cats[i], rest: line.slice(n.length) };
+    }
+    for (var j = 0; j < CAT_ALIAS.length; j++) {
+      if (line.indexOf(CAT_ALIAS[j][0]) === 0) {
+        var target = CAT_ALIAS[j][1];
+        var found = state.cats.filter(function (c) { return c.name === target; })[0];
+        if (found) return { cat: found, rest: line.slice(CAT_ALIAS[j][0].length) };
+      }
+    }
+    return null;
+  }
+
+  function makeItem(line) {
+    var s = String(line).trim();
+    s = s.replace(/^[(（]?\d{1,2}[)）.、,:：]\s*/, '');
+    s = s.replace(/^[①②③④⑤⑥⑦⑧⑨⑩⑪⑫]\s*/, '');
+    s = s.replace(/^[-—·•*]\s*/, '');
+    s = s.replace(/^\d{1,2}\s+/, '');
+    var note = '';
+    var m = s.match(/[（(]\s*([^（）()]{1,26})\s*[）)]\s*$/);
+    if (m) { note = m[1].trim(); s = s.slice(0, m.index); }
+    s = s.replace(/[\s。；;，,、]+$/, '').trim();
+    if (!s || !/[\u4e00-\u9fa5A-Za-z0-9]/.test(s)) return null;
+    return { t: s, n: note || undefined };
+  }
+
+  function catNameList() {
+    var names = state.cats.map(function (c) { return c.name; });
+    CAT_ALIAS.forEach(function (a) { names.push(a[0]); });
+    return names.sort(function (a, b) { return b.length - a.length; });
+  }
+
+  // 从分类词位置往前退，把"🌟11.30"这类装饰和日期一起带走
+  function cutBack(s, idx) {
+    var i = idx;
+    for (var guard = 0; guard < 12 && i > 0; guard++) {
+      var ch = s.charAt(i - 1);
+      if (/\s/.test(ch)) { i--; continue; }
+      var code = s.charCodeAt(i - 1);
+      if (code >= 0xDC00 && code <= 0xDFFF && i >= 2) { i -= 2; continue; }
+      if ((code >= 0x2600 && code <= 0x27BF) || code === 0xFE0F || code === 0x200D) { i--; continue; }
+      var m = s.slice(0, i).match(/\d{1,2}[.\/月]\d{1,2}日?$/);
+      if (m) { i -= m[0].length; continue; }
+      break;
+    }
+    return i;
+  }
+
+  // 一行里塞了多个分类词时，拆成多行
+  function splitInlineCats(line) {
+    var names = catNameList();
+    var out = [];
+    var rest = line;
+    for (var guard = 0; guard < 20; guard++) {
+      var best = -1;
+      for (var i = 0; i < names.length; i++) {
+        var idx = rest.indexOf(names[i]);
+        if (idx > 0 && /[\u4e00-\u9fa5A-Za-z0-9]/.test(rest.slice(0, idx)) && (best < 0 || idx < best)) best = idx;
+      }
+      if (best < 0) { out.push(rest); break; }
+      var cut = cutBack(rest, best);
+      if (cut <= 0) cut = best;
+      out.push(rest.slice(0, cut));
+      rest = rest.slice(cut);
+    }
+    return out.join('\n');
+  }
+
+  function parseHomework(raw) {
+    var text = String(raw || '').replace(/\r/g, '\n');
+
+    // 标点后面紧跟编号：两条作业挤在一行
+    text = text.replace(/([）)】:：；;。！!？?])\s*(?=\d{1,2}[.、)）](?!\d))/g, '$1\n');
+    // 空格后面跟编号，也算新的一条
+    text = text.replace(/([^\n\s])\s+(?=\d{1,2}[.、](?!\d))/g, '$1\n');
+
+    var lines = [];
+    text.split('\n').forEach(function (ln) {
+      splitInlineCats(ln).split('\n').forEach(function (x) { lines.push(x); });
+    });
+
+    var blocks = [];
+    var cur = null;
+
+    for (var i = 0; i < lines.length; i++) {
+      var line = cleanLine(lines[i]);
+      if (!line) continue;
+      line = line.replace(/^\d{1,2}[.\/月]\d{1,2}日?\s*/, '');
+      if (!line) continue;
+
+      var hit = matchCat(line);
+      if (hit) {
+        var rest = hit.rest.replace(/^[：:、\s]+/, '').replace(/[：:、\s]+$/, '');
+        cur = { catId: hit.cat.id, name: hit.cat.name, items: [] };
+        blocks.push(cur);
+        if (rest) {
+          var head = makeItem(rest);
+          if (head) cur.items.push(head);
+        }
+        continue;
+      }
+
+      var it = makeItem(line);
+      if (!it) continue;
+      if (!cur) {
+        cur = { catId: state.cats[0].id, name: state.cats[0].name, items: [] };
+        blocks.push(cur);
+      }
+      cur.items.push(it);
+    }
+
+    return blocks.filter(function (b) { return b.items.length; });
+  }
+
+  function applyParsed(blocks) {
+    var d = ensureDay(currentISO);
+    var added = 0;
+    blocks.forEach(function (b) {
+      var sec = null;
+      for (var i = 0; i < d.sections.length; i++) {
+        if (d.sections[i].catId === b.catId) { sec = d.sections[i]; break; }
+      }
+      if (!sec) return;
+      var hasReal = sec.items.some(isFilled);
+      if (!hasReal) sec.items = [];
+      b.items.forEach(function (it) {
+        var dup = sec.items.some(function (x) { return (x.t || '').trim() === it.t; });
+        if (dup) return;
+        var copy = { t: it.t };
+        if (it.n) copy.n = it.n;
+        sec.items.push(copy);
+        added++;
+      });
+    });
+    if (added) saveNow();
+    renderBoard();
+    return added;
+  }
+
+  function openPaste() {
+    var box = h('div', {});
+    box.appendChild(h('div', {
+      class: 'hint',
+      text: '把微信里那条作业整段复制，贴到下面。点「识别」后会自动分到语文 / 数学 / 英语 等栏目，你确认一下再填入。'
+    }));
+    var ta = h('textarea', {
+      class: 'paste-input',
+      placeholder: '例如：\n11.30 英语\n1.记26个字母（明天默写）\n🌟11.30语文🌟\n1.六单元练习卷（延时）'
+    });
+    box.appendChild(ta);
+    var btn = h('button', { class: 'btn primary', style: 'height:48px;margin-top:12px', text: '识别并预览' });
+    btn.addEventListener('click', function () {
+      var blocks = parseHomework(ta.value);
+      if (!blocks.length) { toast('没认出作业内容，粘贴的可能是空的'); return; }
+      openPastePreview(blocks);
+    });
+    box.appendChild(btn);
+    btn.parentNode.removeChild(btn);
+    box.appendChild(h('div', { class: 'sheet-footer' }, btn));
+    openSheet('粘贴作业', box);
+    setTimeout(function () { ta.focus(); }, 300);
+  }
+
+  function openPastePreview(blocks) {
+    var box = h('div', {});
+    box.appendChild(h('div', { class: 'hint', text: '下面是识别结果。分类不对可以在下拉框里改，确认后才会写入今天。' }));
+    blocks.forEach(function (b) {
+      var sel = h('select', { class: 'cat-select' });
+      state.cats.forEach(function (c) {
+        var o = h('option', { value: c.id, text: c.name });
+        if (c.id === b.catId) o.selected = true;
+        sel.appendChild(o);
+      });
+      sel.addEventListener('change', function () { b.catId = sel.value; });
+      box.appendChild(h('div', { class: 'paste-block' }, [
+        h('div', { class: 'paste-block-head' }, [sel, h('span', { class: 'card-count', text: b.items.length + ' 项' })]),
+        h('div', { class: 'paste-items' }, b.items.map(function (it) {
+          return h('div', { class: 'paste-item', text: '· ' + it.t + (it.n ? '（' + it.n + '）' : '') });
+        }))
+      ]));
+    });
+    var ok = h('button', { class: 'btn primary', style: 'height:48px;margin-top:12px', text: '确认填入今天' });
+    ok.addEventListener('click', function () {
+      var n = applyParsed(blocks);
+      closeSheet();
+      toast(n ? '已填入 ' + n + ' 项作业' : '这些作业今天已经填过了');
+    });
+    box.appendChild(h('div', { class: 'sheet-footer' }, ok));
+    openSheet('识别结果', box);
+  }
+
+  /* ---------------- 顶部 ---------------- */
+
+  function renderTop() {
+    var d = parseISO(currentISO);
+    $('#dateText').textContent = (d.getMonth() + 1) + '月' + d.getDate() + '日';
+    $('#dateWeek').textContent = weekdayOf(currentISO) + (currentISO === todayISO() ? ' · 今天' : '');
+    $('#todayBtn').style.display = currentISO === todayISO() ? 'none' : 'flex';
+  }
+
+  /* ---------------- 主面板 ---------------- */
+
+  function colorOf(i) {
+    var palette = ['#4C6FFF', '#17A673', '#F2994A', '#9B51E0', '#EB5757', '#2D9CDB'];
+    return palette[i % palette.length];
+  }
+
+  function countText(sec) {
+    var n = sec.items.filter(isFilled).length;
+    return n ? n + ' 项' : '待录入';
+  }
+
+  function renderBoard() {
+    var d = ensureDay(currentISO);
+    var wrap = $('#sections');
+    wrap.innerHTML = '';
+
+    var subjectEmpty = d.sections.filter(function (s) { return s.kind === 'normal'; }).every(function (s) {
+      return !s.items.some(isFilled);
+    });
+
+    if (subjectEmpty) {
+      wrap.appendChild(h('section', { class: 'card paste-card', onclick: openPaste }, [
+        h('div', { class: 'paste-card-t', text: '从微信粘贴今天的作业 →' }),
+        h('div', { class: 'paste-card-s', text: '整段复制过来，自动分到语文 / 数学 / 英语' })
+      ]));
+    }
+
+    d.sections.forEach(function (sec, si) {
+      var card = h('section', { class: 'card', 'data-si': si });
+      card.appendChild(h('div', { class: 'card-head' }, [
+        h('span', { class: 'dot', style: 'background:' + colorOf(si) }),
+        h('span', { class: 'card-title', text: sec.name }),
+        h('span', { class: 'card-count', text: countText(sec) }),
+        h('button', { class: 'add-mini', 'data-act': 'add', 'data-si': si, text: '＋ 添加' })
+      ]));
+
+      sec.items.forEach(function (it, ii) {
+        var body = h('div', { class: 'item-body' });
+        var ta = h('textarea', {
+          rows: '1', placeholder: sec.kind === 'normal' ? '输入作业内容…' : '内容…',
+          'data-si': si, 'data-ii': ii, 'data-f': 't'
+        });
+        ta.value = it.t || '';
+        body.appendChild(ta);
+
+        if (sec.kind === 'pageDay') {
+          body.appendChild(h('div', { class: 'pd-row' }, [
+            h('span', { text: '第' }),
+            numInput(si, ii, 'p', it.p, '12'),
+            h('span', { text: '页' }),
+            h('span', { class: 'pd-slash', text: '/' }),
+            h('span', { text: '第' }),
+            numInput(si, ii, 'd', it.d, '3'),
+            h('span', { text: '天' })
+          ]));
+        } else if (sec.kind === 'minutes') {
+          body.appendChild(h('div', { class: 'mn-row' }, [
+            numInput(si, ii, 'm', it.m, '20', '52px'),
+            h('span', { text: '分钟' })
+          ]));
+        }
+
+        if (typeof it.n === 'string') {
+          var ni = h('input', { class: 'note-input', placeholder: '备注：要求 / 家长检查 / 其他…', 'data-si': si, 'data-ii': ii, 'data-f': 'n' });
+          ni.value = it.n;
+          body.appendChild(h('div', { class: 'note-wrap' }, ni));
+        }
+
+        card.appendChild(h('div', { class: 'item' }, [
+          h('span', { class: 'box' }),
+          body,
+          h('div', { class: 'item-tools' }, [
+            h('button', { class: 'tool', 'data-act': 'note', 'data-si': si, 'data-ii': ii, title: '备注', text: '✎' }),
+            h('button', { class: 'tool del', 'data-act': 'del', 'data-si': si, 'data-ii': ii, title: '删除', text: '×' })
+          ])
+        ]));
+      });
+
+      card.appendChild(h('button', { class: 'add-line', 'data-act': 'add', 'data-si': si, text: '＋ 添加一项' }));
+      wrap.appendChild(card);
+    });
+
+    wrap.appendChild(h('section', { class: 'card plain' }, [
+      h('div', { class: 'card-head' }, [
+        h('span', { class: 'dot', style: 'background:#FFB020' }),
+        h('span', { class: 'card-title', text: '时间与备注' })
+      ]),
+      h('div', { class: 'time-row' }, [timeCell('开始', 'start', d.start), timeCell('结束', 'end', d.end)]),
+      (function () {
+        var ta = h('textarea', { class: 'remark', id: 'remarkInput', placeholder: '备注 / 明天要带的东西…' });
+        ta.value = d.remark || '';
+        return ta;
+      })()
+    ]));
+
+    autosizeAll();
+    if (focusTarget) {
+      var el = wrap.querySelector('textarea[data-si="' + focusTarget.si + '"][data-ii="' + focusTarget.ii + '"]');
+      focusTarget = null;
+      if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+    }
+    renderTop();
+  }
+
+  function numInput(si, ii, f, val, ph, w) {
+    var inp = h('input', {
+      class: 'num', inputmode: 'numeric', type: 'text', placeholder: ph,
+      'data-si': si, 'data-ii': ii, 'data-f': f
+    });
+    if (w) inp.style.width = w;
+    inp.value = val || '';
+    return inp;
+  }
+
+  function timeCell(label, key, val) {
+    var input = h('input', { type: 'time', 'data-time': key });
+    input.value = val || '';
+    return h('div', { class: 'time-cell' }, [h('label', { text: label }), input]);
+  }
+
+  function autosizeAll() {
+    var list = document.querySelectorAll('#sections textarea');
+    for (var i = 0; i < list.length; i++) autosize(list[i]);
+  }
+
+  function autosize(t) {
+    t.style.height = 'auto';
+    t.style.height = Math.max(28, t.scrollHeight) + 'px';
+  }
+
+  var eventsBound = false;
+
+  function bindEvents() {
+    if (eventsBound) return;
+    eventsBound = true;
+    var wrap = $('#sections');
+
+    wrap.addEventListener('input', function (ev) {
+      var el = ev.target;
+      var si = el.getAttribute('data-si');
+      var ii = el.getAttribute('data-ii');
+      var f = el.getAttribute('data-f');
+      if (si === null || ii === null) {
+        if (el.id === 'remarkInput') { ensureDay(currentISO).remark = el.value; save(); }
+        return;
+      }
+      var d = ensureDay(currentISO);
+      var sec = d.sections[+si];
+      var it = sec && sec.items[+ii];
+      if (!it) return;
+      if (f === 't') { it.t = el.value; autosize(el); }
+      else if (f === 'n') it.n = el.value;
+      else if (f === 'p' || f === 'd' || f === 'm') {
+        el.value = el.value.replace(/[^\d]/g, '').slice(0, 4);
+        it[f] = el.value;
+      }
+      var card = el.closest('.card');
+      var cnt = card && card.querySelector('.card-count');
+      if (cnt) cnt.textContent = countText(sec);
+      save();
+    }, false);
+
+    wrap.addEventListener('change', function (ev) {
+      var el = ev.target;
+      var key = el.getAttribute('data-time');
+      if (!key) return;
+      var d = ensureDay(currentISO);
+      d[key] = el.value;
+      save();
+    }, false);
+
+    wrap.addEventListener('keydown', function (ev) {
+      var el = ev.target;
+      if (!el || el.tagName !== 'TEXTAREA') return;
+      var si = el.getAttribute('data-si');
+      var ii = el.getAttribute('data-ii');
+      if (si === null) return;
+      var d = ensureDay(currentISO);
+      var sec = d.sections[+si];
+      if (ev.key === 'Enter' && !ev.shiftKey) {
+        ev.preventDefault();
+        sec.items.splice(+ii + 1, 0, { t: '' });
+        save();
+        focusTarget = { si: +si, ii: +ii + 1 };
+        renderBoard();
+      } else if (ev.key === 'Backspace' && el.value === '') {
+        ev.preventDefault();
+        sec.items.splice(+ii, 1);
+        save();
+        focusTarget = { si: +si, ii: Math.max(0, +ii - 1) };
+        renderBoard();
+      }
+    }, false);
+
+    wrap.addEventListener('click', function (ev) {
+      var btn = ev.target.closest('[data-act]');
+      if (!btn) return;
+      var act = btn.getAttribute('data-act');
+      var si = +(btn.getAttribute('data-si') || 0);
+      var iiAttr = btn.getAttribute('data-ii');
+      var ii = iiAttr === null ? -1 : +iiAttr;
+      var d = ensureDay(currentISO);
+
+      if (act === 'add') {
+        if (d.sections[si].items.length >= 30) {
+          toast('这一栏最多 30 项，删掉几条再加');
+          return;
+        }
+        d.sections[si].items.push({ t: '' });
+        save();
+        focusTarget = { si: si, ii: d.sections[si].items.length - 1 };
+        renderBoard();
+      } else if (act === 'del') {
+        d.sections[si].items.splice(ii, 1);
+        save();
+        renderBoard();
+      } else if (act === 'note') {
+        var it = d.sections[si].items[ii];
+        if (!it) return;
+        if (typeof it.n === 'string') delete it.n;
+        else it.n = '';
+        save();
+        renderBoard();
+      }
+    }, false);
+  }
+
+  /* ---------------- 预览 ---------------- */
+
+  function buildPaper(iso) {
+    var m = paperModel(iso);
+    var plan = planDoc(m);
+    var page = h('div', { class: 'paper' });
+    page.style.setProperty('--fs', plan.fontPt + 'pt');
+    page.style.setProperty('--lh', plan.lineMul);
+
+    page.appendChild(h('h1', { text: '今日作业任务板' }));
+    page.appendChild(h('div', { class: 'meta', text: fullDate(iso) + '　开始 ' + (m.start || '____:____') + '　结束 ' + (m.end || '____:____') }));
+    if (!m.sections.length) {
+      page.appendChild(h('div', { class: 'row', text: '（还没有录入作业内容）' }));
+    }
+    m.sections.forEach(function (sec) {
+      page.appendChild(h('div', { class: 'sec', text: '【' + sec.name + '】' }));
+      sec.items.forEach(function (it) {
+        var row = h('div', { class: 'row' });
+        row.appendChild(h('span', { class: 'bx', text: '□' }));
+        row.appendChild(document.createTextNode(' ' + it.text));
+        page.appendChild(row);
+      });
+    });
+    page.appendChild(h('div', { class: 'sign', text: '【全部完成确认】上面全勾完，才能勾这里' }));
+    page.appendChild(h('div', { class: 'row', text: '□ 我确认：今天所有作业已全部完成。' }));
+    page.appendChild(h('div', { class: 'sign', text: '【家长确认】□ 已检查　　家长签字：____________' }));
+    page.appendChild(h('div', { class: 'sec', text: '【备注/明天要带】' + (m.remark || '____________________') }));
+    return { page: page, plan: plan };
+  }
+
+  function visualHeight() {
+    if (window.visualViewport && window.visualViewport.height) return window.visualViewport.height;
+    return window.innerHeight;
+  }
+
+  function syncOverlayHeight() {
+    var pv = $('#preview');
+    if (pv && pv.classList.contains('show')) {
+      pv.style.height = Math.round(visualHeight()) + 'px';
+      pv.style.top = '0px';
+    }
+    var sheet = $('#sheet');
+    if (sheet && sheet.classList.contains('show')) {
+      sheet.style.maxHeight = Math.round(visualHeight() * 0.92) + 'px';
+    }
+  }
+
+  function blurActive() {
+    try {
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    } catch (e) { /* 忽略 */ }
+  }
+
+  function openPreview() {
+    blurActive();
+    var built = buildPaper(currentISO);
+    var holder = $('#paperHolder');
+    holder.innerHTML = '';
+    var scale = h('div', { class: 'paper-scale' });
+    scale.appendChild(built.page);
+    holder.appendChild(scale);
+    $('#preview').classList.add('show');
+    syncOverlayHeight();
+    document.body.style.overflow = 'hidden';
+    window.scrollTo(0, 0);
+    var badge = $('#pageBadge');
+    if (badge) {
+      var onePagePx = 1122.5;
+      var over = built.page.scrollHeight > onePagePx + 6;
+      badge.textContent = over ? '内容超过一页' : '1 页';
+      badge.className = 'badge' + (over ? ' warn' : '');
+    }
+    requestAnimationFrame(function () { fitPreview(); });
+  }
+
+  function fitPreview() {
+    var scroll = $('.preview-scroll');
+    var holder = $('#paperHolder');
+    var scale = $('.paper-scale');
+    if (!scroll || !scale) return;
+    var paper = $('.paper', scale);
+    var paperW = 793.7;
+    var paperH = paper.offsetHeight;
+    var avail = scroll.clientWidth - 28;
+    var s = Math.min(1, avail / paperW);
+    scale.style.transform = 'scale(' + s + ')';
+    scale.style.width = paperW + 'px';
+    holder.style.width = Math.round(paperW * s) + 'px';
+    holder.style.height = Math.round(paperH * s) + 'px';
+    holder.style.margin = '0 auto';
+  }
+
+  function closePreview() {
+    $('#preview').classList.remove('show');
+    $('#preview').style.height = '';
+    document.body.style.overflow = '';
+    window.scrollTo(0, 0);
+  }
+
+  function printPaper() {
+    var area = $('#printArea');
+    area.innerHTML = '';
+    area.appendChild(buildPaper(currentISO).page);
+
+    var root = document.documentElement;
+    root.classList.add('printing');
+
+    window.__hwAfterPrint = function () {
+      root.classList.remove('printing');
+    };
+
+    setTimeout(function () {
+      if (window.AndroidBridge && window.AndroidBridge.printPage) {
+        try {
+          window.AndroidBridge.printPage();
+          setTimeout(function () {
+            if (root.classList.contains('printing')) root.classList.remove('printing');
+          }, 60000);
+          return;
+        } catch (e) { /* 落到浏览器打印 */ }
+      }
+      window.print();
+      setTimeout(function () { root.classList.remove('printing'); }, 2500);
+    }, 150);
+  }
+
+  window.addEventListener('afterprint', function () {
+    if (window.__hwAfterPrint) window.__hwAfterPrint();
+  });
+
+  /* ---------------- 导出 Word ---------------- */
+
+  function fileNameFor(iso) {
+    var d = parseISO(iso);
+    return '作业任务板_' + (d.getMonth() + 1) + '月' + d.getDate() + '日.docx';
+  }
+
+  function bytesToBase64(bytes) {
+    var bin = '', chunk = 0x8000;
+    for (var i = 0; i < bytes.length; i += chunk) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(bin);
+  }
+
+  function exportDocx() {
+    var m = paperModel(currentISO);
+    if (!m.sections.length) { toast('还没有录入作业内容'); return; }
+    var bytes = renderHomeworkDoc(m);
+    var name = fileNameFor(currentISO);
+
+    if (window.AndroidBridge && window.AndroidBridge.saveFile) {
+      try { window.AndroidBridge.saveFile(bytesToBase64(bytes), name, MIME); return; } catch (e) { /* 落到下载 */ }
+    }
+
+    var blob = new Blob([bytes], { type: MIME });
+
+    try {
+      var file = new File([blob], name, { type: MIME });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: '今日作业任务板' }).catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          downloadBlob(blob, name);
+        });
+        return;
+      }
+    } catch (e) { /* 走下载 */ }
+    downloadBlob(blob, name);
+  }
+
+  function downloadBlob(blob, name) {
+    if (window.AndroidBridge && window.AndroidBridge.saveFile) {
+      try {
+        var fr = new FileReader();
+        fr.onload = function () {
+          var s = String(fr.result);
+          var b64 = s.slice(s.indexOf(',') + 1);
+          window.AndroidBridge.saveFile(b64, name, blob.type || 'application/octet-stream');
+        };
+        fr.readAsDataURL(blob);
+        return;
+      } catch (e) { /* 落到浏览器下载 */ }
+    }
+    var url = URL.createObjectURL(blob);
+    var a = h('a', { href: url, download: name, style: 'display:none' });
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      URL.revokeObjectURL(url);
+      if (a.parentNode) a.parentNode.removeChild(a);
+    }, 4000);
+    toast('已生成：' + name);
+  }
+
+  /* ---------------- 弹层 ---------------- */
+
+  function openSheet(title, bodyNode) {
+    blurActive();
+    $('#sheetTitle').textContent = title;
+    var body = $('#sheetBody');
+    body.innerHTML = '';
+    body.appendChild(bodyNode);
+    $('#sheet').classList.add('show');
+    $('#mask').classList.add('show');
+    document.body.style.overflow = 'hidden';
+    syncOverlayHeight();
+  }
+
+  function closeSheet() {
+    $('#sheet').classList.remove('show');
+    $('#mask').classList.remove('show');
+    $('#sheet').style.maxHeight = '';
+    document.body.style.overflow = '';
+  }
+
+  function row(title, sub, onClick) {
+    return h('div', { class: 'list-row', onclick: onClick }, [
+      h('div', {}, [h('div', { class: 't', text: title }), sub ? h('div', { class: 's', text: sub }) : null]),
+      h('div', { class: 'chev', text: '›' })
+    ]);
+  }
+
+  function menuSheet() {
+    var box = h('div', {});
+    box.appendChild(h('div', { class: 'hint', text: '数据只存在这台手机里，不上传服务器。换手机前记得先备份。' }));
+    box.appendChild(row('粘贴识别作业', '把微信里的作业整段贴进来，自动分类', function () { openPaste(); }));
+    box.appendChild(row('历史记录', '回看之前每天录入的作业', function () { openHistory(); }));
+    box.appendChild(row('沿用上次的作业', '把最近一天的内容复制到今天', function () { copyLast(); }));
+    box.appendChild(row('分类管理', '增删改作业分类', function () { openSettings(); }));
+    box.appendChild(row('备份与恢复', '导出备份文件，换手机不丢', function () { openBackup(); }));
+    box.appendChild(row('使用说明', '三步上手', function () { openHelp(); }));
+    box.appendChild(h('div', { class: 'ver', text: VERSION }));
+    box.appendChild(row('清空今天', '只清空当前这一天的内容', function () {
+      if (!confirm('清空 ' + prettyDate(currentISO) + ' 的全部作业内容？')) return;
+      var d = ensureDay(currentISO);
+      d.sections.forEach(function (s) { s.items = []; });
+      d.remark = '';
+      save();
+      closeSheet();
+      renderBoard();
+      toast('已清空');
+    }));
+    openSheet('更多', box);
+  }
+
+  function openHistory() {
+    var box = h('div', {});
+    var dates = Object.keys(state.days).filter(function (iso) { return dayCount(state.days[iso]) > 0; }).sort().reverse();
+    if (!dates.length) box.appendChild(h('div', { class: 'hint', text: '还没有历史记录。' }));
+    dates.slice(0, 60).forEach(function (iso) {
+      var d = state.days[iso];
+      var names = [];
+      d.sections.forEach(function (s) { s.items.forEach(function (it) { if (isFilled(it)) names.push(itemText(s.kind, it)); }); });
+      var preview = names.slice(0, 2).join('、') + (names.length > 2 ? ' 等' : '');
+      box.appendChild(row(prettyDate(iso) + ' ' + weekdayOf(iso), names.length + ' 项 · ' + preview, function () {
+        currentISO = iso; closeSheet(); renderBoard();
+      }));
+    });
+    openSheet('历史记录', box);
+  }
+
+  function copyLast() {
+    var dates = Object.keys(state.days).filter(function (iso) { return iso !== currentISO && dayCount(state.days[iso]) > 0; }).sort();
+    if (!dates.length) { toast('还没有可以沿用的记录'); return; }
+    var src = state.days[dates[dates.length - 1]];
+    var dst = ensureDay(currentISO);
+    if (dayCount(dst) > 0 && !confirm('今天已经有内容，沿用会覆盖，继续吗？')) return;
+    dst.sections.forEach(function (sec) {
+      var match = src.sections.filter(function (s) { return s.name === sec.name; })[0];
+      sec.items = match ? match.items.map(function (it) {
+        return { t: it.t, n: it.n, p: it.p, d: it.d, m: it.m };
+      }) : [];
+    });
+    dst.start = src.start || dst.start;
+    dst.end = src.end || dst.end;
+    save();
+    closeSheet();
+    renderBoard();
+    toast('已沿用 ' + prettyDate(dates[dates.length - 1]) + ' 的作业');
+  }
+
+  function openSettings() {
+    var box = h('div', {});
+    var nameInput = h('input', { class: 'input', placeholder: '比如：小宇' });
+    nameInput.value = state.child || '';
+    nameInput.addEventListener('input', function () { state.child = nameInput.value; save(); });
+    box.appendChild(h('div', { class: 'field' }, [h('label', { text: '孩子名字（可不填）' }), nameInput]));
+
+    var list = h('div', {});
+    state.cats.forEach(function (c) {
+      var inp = h('input', { class: 'input', style: 'height:42px', value: c.name });
+      inp.addEventListener('change', function () {
+        var v = inp.value.trim();
+        if (!v) { inp.value = c.name; return; }
+        c.name = v;
+        var d = ensureDay(currentISO);
+        d.sections.forEach(function (s) { if (s.catId === c.id) s.name = v; });
+        save(); renderBoard();
+      });
+      list.appendChild(h('div', { class: 'list-row' }, [
+        inp,
+        h('span', { class: 'kind-tag', text: c.kind === 'pageDay' ? '页/天' : (c.kind === 'minutes' ? '分钟' : '普通') }),
+        h('button', {
+          class: 'tool del', text: '×', title: '删除分类', onclick: function () {
+            var d0 = ensureDay(currentISO);
+            var sec = d0.sections.filter(function (s) { return s.catId === c.id; })[0];
+            var used = sec && sec.items.some(isFilled);
+            if (!confirm('删除分类「' + c.name + '」？' + (used ? '今天的相关作业也会一起删除。' : ''))) return;
+            state.cats = state.cats.filter(function (x) { return x.id !== c.id; });
+            if (sec) d0.sections = d0.sections.filter(function (s) { return s.catId !== c.id; });
+            save(); openSettings(); renderBoard();
+          }
+        })
+      ]));
+    });
+    list.appendChild(h('button', {
+      class: 'add-line', text: '＋ 新增分类', onclick: function () {
+        var n = prompt('新分类名称，例如：科学 / 阅读 / 练琴');
+        if (!n || !n.trim()) return;
+        state.cats.push({ id: uid(), name: n.trim(), kind: 'normal' });
+        save(); ensureDay(currentISO); openSettings(); renderBoard();
+      }
+    }));
+    box.appendChild(h('div', { class: 'field' }, [h('label', { text: '作业分类' }), list]));
+
+    var t1 = h('input', { class: 'input', type: 'time' }); t1.value = state.defStart || '';
+    var t2 = h('input', { class: 'input', type: 'time' }); t2.value = state.defEnd || '';
+    t1.addEventListener('change', function () { state.defStart = t1.value; save(); });
+    t2.addEventListener('change', function () { state.defEnd = t2.value; save(); });
+    box.appendChild(h('div', { class: 'field' }, [
+      h('label', { text: '默认开始 / 结束时间（新的一天自动带入）' }),
+      h('div', { style: 'display:flex;gap:10px' }, [t1, t2])
+    ]));
+
+    openSheet('分类与设置', box);
+  }
+
+  function openBackup() {
+    var box = h('div', {});
+    box.appendChild(h('div', { class: 'hint', text: '备份文件里有孩子名字、分类和全部历史作业。换手机、清理浏览器之前，先导出一份发到微信收藏。' }));
+    box.appendChild(h('button', {
+      class: 'btn primary', style: 'height:48px;margin:14px 0 0;', text: '导出备份（.json）',
+      onclick: function () {
+        var blob = new Blob([JSON.stringify(state)], { type: 'application/json' });
+        downloadBlob(blob, '作业任务板备份_' + todayISO() + '.json');
+      }
+    }));
+    var file = h('input', { type: 'file', accept: '.json,application/json', style: 'display:none' });
+    file.addEventListener('change', function () {
+      var f = file.files && file.files[0];
+      if (!f) return;
+      var r = new FileReader();
+      r.onload = function () {
+        try {
+          var s = JSON.parse(String(r.result));
+          if (!s || !s.cats || !s.days) throw new Error('bad');
+          if (!confirm('恢复备份会覆盖当前全部数据，继续吗？')) return;
+          state = migrate(s);
+          save(); closeSheet(); renderBoard();
+          toast('已恢复备份');
+        } catch (e) { toast('备份文件读不出来'); }
+      };
+      r.readAsText(f);
+    });
+    box.appendChild(file);
+    box.appendChild(h('button', {
+      class: 'btn secondary', style: 'height:48px;margin:10px 0 0;', text: '选择备份文件恢复',
+      onclick: function () { file.click(); }
+    }));
+    openSheet('备份与恢复', box);
+  }
+
+  function openHelp() {
+    var box = h('div', {});
+    var steps = [
+      ['1　每天先确认分类', '默认：语文、数学、英语、每日练字、学而思·固定项、学而思·其他作业。想加「阅读」「练琴」就在「分类管理」里新增。'],
+      ['2　录入今天的作业', '点每一栏的「＋ 添加」，一行一项。数感小超市直接填「第几页 / 第几天」两个小格；练字默认 20 分钟，可改。手机上回车就是新增下一项。'],
+      ['3　打印或生成 Word', '「预览」里可以直接打印（手机会弹出打印面板，可连无线打印机或存 PDF）；「生成 Word」会得到一份同样版式、保证一页的 docx，可以发微信到电脑打印。'],
+      ['关于一页', '内容变多时字号会自动缩小，尽量保持一页。如果预览右上角提示「内容超过一页」，删掉几项就能回到一页。']
+    ];
+    steps.forEach(function (s) {
+      box.appendChild(h('div', { class: 'field' }, [
+        h('div', { style: 'font-weight:700;font-size:14.5px;margin-bottom:4px', text: s[0] }),
+        h('div', { class: 'hint', style: 'margin:0', text: s[1] })
+      ]));
+    });
+    box.appendChild(h('div', { class: 'hint', text: '数据保存在这台手机自带的浏览器存储里，不上传服务器，也不会自动同步到别的设备。' }));
+    openSheet('使用说明', box);
+  }
+
+  /* ---------------- 提示 ---------------- */
+
+  var toastTimer = null;
+  function toast(msg) {
+    var t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2200);
+  }
+
+  /* ---------------- 初始化 ---------------- */
+
+  function init() {
+    state = load() || defaultState();
+    if (!state.days) state.days = {};
+    if (!storageOk) $('#storageBanner').style.display = 'block';
+
+    $('#prevDay').addEventListener('click', function () { currentISO = shiftISO(currentISO, -1); renderBoard(); });
+    $('#nextDay').addEventListener('click', function () { currentISO = shiftISO(currentISO, 1); renderBoard(); });
+    $('#todayBtn').addEventListener('click', function () { currentISO = todayISO(); renderBoard(); });
+    $('#datePick').addEventListener('click', function () {
+      var inp = $('#dateInput');
+      inp.value = currentISO;
+      if (inp.showPicker) { try { inp.showPicker(); return; } catch (e) { } }
+      inp.click();
+    });
+    $('#dateInput').addEventListener('change', function () {
+      if (this.value) { currentISO = this.value; renderBoard(); }
+    });
+
+    $('#menuBtn').addEventListener('click', menuSheet);
+    $('#previewBtn').addEventListener('click', openPreview);
+    $('#docxBtn').addEventListener('click', exportDocx);
+
+    $('#closePreview').addEventListener('click', closePreview);
+    $('#printBtn').addEventListener('click', printPaper);
+    $('#previewDocxBtn').addEventListener('click', exportDocx);
+    $('#mask').addEventListener('click', closeSheet);
+    $('#sheetClose').addEventListener('click', closeSheet);
+
+    window.addEventListener('resize', function () {
+      syncOverlayHeight();
+      if ($('#preview').classList.contains('show')) fitPreview();
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', function () {
+        syncOverlayHeight();
+        if ($('#preview').classList.contains('show')) fitPreview();
+      });
+      window.visualViewport.addEventListener('scroll', syncOverlayHeight);
+    }
+    window.addEventListener('pagehide', saveNow);
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) saveNow();
+    });
+
+    window.HW = { parse: parseHomework };
+
+    // Netlify 免费版会在右下角浮一个角标，检测到就给它让位
+    (function watchBadge() {
+      var apply = function () {
+        var has = !!document.getElementById('nl-badge-frame');
+        document.documentElement.classList.toggle('has-badge', has);
+      };
+      apply();
+      var n = 0;
+      var timer = setInterval(function () {
+        apply();
+        if (++n > 6) clearInterval(timer);
+      }, 1500);
+      setTimeout(apply, 500);
+    })();
+    bindEvents();
+    renderBoard();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('./sw.js').catch(function () {});
+  });
+}
+</script>
+</html>
