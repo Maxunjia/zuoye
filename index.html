@@ -31,6 +31,13 @@ body{
 button{font-family:inherit;font-size:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
 body{touch-action:manipulation}
 .ver{text-align:center;color:#B6BFD0;font-size:12px;padding:14px 0 4px;letter-spacing:.4px}
+.toast-act{margin-left:12px;color:#8DB2FF;font-weight:700;font-size:14px;padding:2px 4px}
+.clip-btn{display:inline-flex;align-items:center;height:34px;padding:0 12px;border-radius:10px;background:var(--brand-soft);color:var(--brand);font-size:13.5px;font-weight:600;margin-top:10px}
+.clip-btn:active{transform:scale(.97)}
+.mini-btn{height:32px;padding:0 12px;border-radius:9px;background:var(--brand-soft);color:var(--brand);font-size:13px;font-weight:600}
+#sheetBody .btn{width:100%;flex:none}
+.add-collapsed{width:100%;height:44px;border-radius:14px;border:1px dashed #D8DFEC;color:#7C879E;font-size:13.5px;background:#fff}
+.add-collapsed:active{background:var(--brand-soft);color:var(--brand)}
 
 /* ---------- 粘贴识别 ---------- */
 .paste-card{padding:14px;border:1px dashed #C9D4F5;background:#F7F9FF}
@@ -199,7 +206,7 @@ input,textarea{font-family:inherit;font-size:16px;color:inherit}
 .preview-scroll{flex:1;overflow:auto;padding:6px 14px 120px}
 .paper-scale{transform-origin:top left}#paperHolder{margin:0 auto}
 .paper{
-  width:210mm;min-height:297mm;background:#fff;color:#000;padding:12mm 12mm 10mm;
+  width:210mm;min-height:297mm;background:#fff;color:#000;padding:15mm 15mm 12mm;
   font-family:"SimSun","宋体","Songti SC",serif;box-shadow:0 10px 40px rgba(0,0,0,.35);
   --fs:10.5pt;--lh:1.5
 }
@@ -475,7 +482,7 @@ const APP_XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
 
 function buildDocx(blocks, opts) {
   opts = opts || {};
-  const page = Object.assign({ w: 11906, h: 16838, mt: 680, mr: 680, mb: 680, ml: 680 }, opts.page || {});
+  const page = Object.assign({ w: 11906, h: 16838, mt: 850, mr: 850, mb: 850, ml: 850 }, opts.page || {});
   const files = [
     { name: "[Content_Types].xml", data: CONTENT_TYPES },
     { name: "_rels/.rels", data: RELS },
@@ -496,14 +503,14 @@ function weekdayOf(iso) {
 }
 
 // A4：842pt 高，上下边距各 34pt；正文可写宽度 527pt
-const AVAIL_H = 750;
-const AVAIL_W = 527;
+const AVAIL_H = 726;
+const AVAIL_W = 510;
 
 /** 估算整页高度，挑一个既排得下、又不太小的字号/行距组合 */
 function planDoc(model) {
   const secs = (model.sections || []).filter((s) => s.items && s.items.length);
   const combos = [
-    [12, 1.62], [12, 1.5], [12, 1.4], [11.5, 1.45], [11.5, 1.35], [11, 1.4], [11, 1.3],
+    [12, 1.5], [12, 1.42], [12, 1.34], [11.5, 1.4], [11.5, 1.32], [11, 1.4], [11, 1.3],
     [10.5, 1.35], [10.5, 1.25], [10, 1.2], [9.5, 1.1], [9, 1.0]
   ];
 
@@ -579,7 +586,7 @@ function renderHomeworkDoc(model) {
   'use strict';
 
   var KEY = 'hw_board_v2';
-  var VERSION = 'v1.5 · 2026-12-01';
+  var VERSION = 'v1.6 · 2026-12-01';
   var WEEK = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
   var MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
@@ -636,7 +643,7 @@ function renderHomeworkDoc(model) {
         { id: 'yy', name: '英语', kind: 'normal', rows: 1 },
         { id: 'lz', name: '每日练字', kind: 'minutes', daily: true },
         { id: 'xes1', name: '学而思·固定项', kind: 'pageDay', daily: true },
-        { id: 'xes2', name: '学而思·其他作业', kind: 'normal', rows: 2 }
+        { id: 'xes2', name: '学而思·其他作业', kind: 'normal', rows: 2, collapse: true }
       ],
       days: {}
     };
@@ -655,6 +662,7 @@ function renderHomeworkDoc(model) {
       if (c.name.indexOf('其他作业') >= 0 && !c.rows) c.rows = 2;
       if (c.rows == null) c.rows = 1;
       if (c.daily == null) c.daily = c.kind !== 'normal';
+      if (c.collapse == null) c.collapse = c.name.indexOf('其他作业') >= 0;
     });
     s.v = 2;
     return s;
@@ -692,6 +700,26 @@ function renderHomeworkDoc(model) {
   function save() {
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = setTimeout(saveNow, 250);
+  }
+
+  var SNAP_KEY = 'hw_snap_v1';
+
+  function readSnaps() {
+    try { return JSON.parse(localStorage.getItem(SNAP_KEY) || '[]'); } catch (e) { return []; }
+  }
+
+  function takeSnapshot(reason) {
+    try {
+      var list = readSnaps();
+      var today = todayISO();
+      var hasToday = list.some(function (s) { return s.day === today; });
+      if (reason === 'daily' && hasToday) return;
+      list.push({ day: today, at: Date.now(), data: JSON.stringify(state) });
+      var byDay = {};
+      list.forEach(function (s) { byDay[s.day] = s; });
+      var keep = Object.keys(byDay).sort().slice(-7).map(function (k) { return byDay[k]; });
+      localStorage.setItem(SNAP_KEY, JSON.stringify(keep));
+    } catch (e) { /* 快照失败不影响主流程 */ }
   }
 
   function seedItems(cat) {
@@ -937,6 +965,21 @@ function renderHomeworkDoc(model) {
       class: 'paste-input',
       placeholder: '例如：\n11.30 英语\n1.记26个字母（明天默写）\n🌟11.30语文🌟\n1.六单元练习卷（延时）'
     });
+    var clipBtn = h('button', { class: 'clip-btn', text: '📋 读取剪贴板' });
+    clipBtn.addEventListener('click', function () {
+      if (!navigator.clipboard || !navigator.clipboard.readText) {
+        toast('这个浏览器不能读剪贴板，请长按输入框手动粘贴');
+        return;
+      }
+      navigator.clipboard.readText().then(function (txt) {
+        if (!txt || !txt.trim()) { toast('剪贴板里没有文字'); return; }
+        ta.value = txt;
+        toast('已读取，点「识别并预览」');
+      }).catch(function () {
+        toast('读取被拒绝，请长按输入框手动粘贴');
+      });
+    });
+    box.appendChild(clipBtn);
     box.appendChild(ta);
     var btn = h('button', { class: 'btn primary', style: 'height:48px;margin-top:12px', text: '识别并预览' });
     btn.addEventListener('click', function () {
@@ -1016,7 +1059,16 @@ function renderHomeworkDoc(model) {
       ]));
     }
 
+    var collapsed = [];
+
     d.sections.forEach(function (sec, si) {
+      var catCfg = null;
+      for (var ci = 0; ci < state.cats.length; ci++) {
+        if (state.cats[ci].id === sec.catId) { catCfg = state.cats[ci]; break; }
+      }
+      var isEmptySec = !sec.items.some(isFilled);
+      if (isEmptySec && catCfg && catCfg.collapse) { collapsed.push({ sec: sec, si: si }); return; }
+
       var card = h('section', { class: 'card', 'data-si': si });
       card.appendChild(h('div', { class: 'card-head' }, [
         h('span', { class: 'dot', style: 'background:' + colorOf(si) }),
@@ -1069,6 +1121,20 @@ function renderHomeworkDoc(model) {
 
       card.appendChild(h('button', { class: 'add-line', 'data-act': 'add', 'data-si': si, text: '＋ 添加一项' }));
       wrap.appendChild(card);
+    });
+
+    collapsed.forEach(function (x) {
+      wrap.appendChild(h('button', {
+        class: 'add-collapsed',
+        text: '＋ ' + x.sec.name,
+        onclick: function () {
+          var d2 = ensureDay(currentISO);
+          d2.sections[x.si].items.push({ t: '' });
+          saveNow();
+          focusTarget = { si: x.si, ii: d2.sections[x.si].items.length - 1 };
+          renderBoard();
+        }
+      }));
     });
 
     wrap.appendChild(h('section', { class: 'card plain' }, [
@@ -1202,9 +1268,23 @@ function renderHomeworkDoc(model) {
         focusTarget = { si: si, ii: d.sections[si].items.length - 1 };
         renderBoard();
       } else if (act === 'del') {
-        d.sections[si].items.splice(ii, 1);
-        save();
+        var removed = d.sections[si].items.splice(ii, 1)[0];
+        saveNow();
         renderBoard();
+        if (removed && isFilled(removed)) {
+          (function (secIdx, pos, item) {
+            toast('已删除一项', {
+              label: '撤销',
+              onClick: function () {
+                var d2 = ensureDay(currentISO);
+                d2.sections[secIdx].items.splice(pos, 0, item);
+                saveNow();
+                renderBoard();
+                toast('已恢复');
+              }
+            });
+          })(si, ii, removed);
+        }
       } else if (act === 'note') {
         var it = d.sections[si].items[ii];
         if (!it) return;
@@ -1383,6 +1463,25 @@ function renderHomeworkDoc(model) {
   function exportDocx() {
     var f = buildDocFile();
     if (!f) return;
+
+    if (window.AndroidBridge && window.AndroidBridge.shareFile) {
+      try { window.AndroidBridge.shareFile(f.b64, f.name, MIME); return; } catch (e) { /* 落到网页分享 */ }
+    }
+
+    if (canShareFiles(f)) {
+      try {
+        var file = new File([f.blob], f.name, { type: MIME });
+        navigator.share({ files: [file], title: '今日作业任务板' }).catch(function (err) {
+          if (err && err.name === 'AbortError') {
+            toast('已取消分享', { label: '保存文件', onClick: function () { downloadBlob(f.blob, f.name); } });
+            return;
+          }
+          openExportSheet(f);
+        });
+        return;
+      } catch (e) { /* 落到面板 */ }
+    }
+
     openExportSheet(f);
   }
 
@@ -1509,6 +1608,7 @@ function renderHomeworkDoc(model) {
     box.appendChild(h('div', { class: 'ver', text: VERSION }));
     box.appendChild(row('清空今天', '只清空当前这一天的内容', function () {
       if (!confirm('清空 ' + prettyDate(currentISO) + ' 的全部作业内容？')) return;
+      takeSnapshot('manual');
       var d = ensureDay(currentISO);
       d.sections.forEach(function (s) { s.items = []; });
       d.remark = '';
@@ -1593,6 +1693,7 @@ function renderHomeworkDoc(model) {
           var sec = d0.sections.filter(function (s) { return s.catId === c.id; })[0];
           var used = sec && sec.items.some(isFilled);
           if (!confirm('删除分类「' + c.name + '」？' + (used ? '今天的相关作业也会一起删除。' : ''))) return;
+          takeSnapshot('manual');
           state.cats = state.cats.filter(function (x) { return x.id !== c.id; });
           if (sec) d0.sections = d0.sections.filter(function (s) { return s.catId !== c.id; });
           save(); openSettings(); renderBoard();
@@ -1649,6 +1750,7 @@ function renderHomeworkDoc(model) {
           var s = JSON.parse(String(r.result));
           if (!s || !s.cats || !s.days) throw new Error('bad');
           if (!confirm('恢复备份会覆盖当前全部数据，继续吗？')) return;
+          takeSnapshot('manual');
           state = migrate(s);
           save(); closeSheet(); renderBoard();
           toast('已恢复备份');
@@ -1661,6 +1763,33 @@ function renderHomeworkDoc(model) {
       class: 'btn secondary', style: 'height:48px;margin:10px 0 0;', text: '选择备份文件恢复',
       onclick: function () { file.click(); }
     }));
+
+    var snaps = readSnaps().slice().reverse();
+    if (snaps.length) {
+      box.appendChild(h('div', { class: 'field' }, [h('label', { text: '本机自动快照（最近 7 天，改坏了能回滚）' })]));
+      var list = h('div', {});
+      snaps.forEach(function (s) {
+        var dt = new Date(s.at);
+        var label = prettyDate(s.day) + ' ' + pad(dt.getHours()) + ':' + pad(dt.getMinutes());
+        list.appendChild(h('div', { class: 'list-row' }, [
+          h('div', {}, [h('div', { class: 't', text: label })]),
+          h('button', {
+            class: 'mini-btn', text: '恢复',
+            onclick: function () {
+              if (!confirm('用 ' + label + ' 的状态覆盖当前内容？')) return;
+              try {
+                state = migrate(JSON.parse(s.data));
+                saveNow();
+                closeSheet();
+                renderBoard();
+                toast('已恢复到 ' + label);
+              } catch (e) { toast('这份快照读不出来'); }
+            }
+          })
+        ]));
+      });
+      box.appendChild(list);
+    }
     openSheet('备份与恢复', box);
   }
 
@@ -1685,12 +1814,21 @@ function renderHomeworkDoc(model) {
   /* ---------------- 提示 ---------------- */
 
   var toastTimer = null;
-  function toast(msg) {
+  function toast(msg, action) {
     var t = $('#toast');
-    t.textContent = msg;
+    t.innerHTML = '';
+    t.appendChild(document.createTextNode(msg));
+    if (action) {
+      var b = h('button', { class: 'toast-act', text: action.label });
+      b.addEventListener('click', function () {
+        t.classList.remove('show');
+        action.onClick();
+      });
+      t.appendChild(b);
+    }
     t.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2200);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, action ? 5000 : 2200);
   }
 
   /* ---------------- 初始化 ---------------- */
@@ -1699,6 +1837,7 @@ function renderHomeworkDoc(model) {
     state = load() || defaultState();
     if (!state.days) state.days = {};
     if (!storageOk) $('#storageBanner').style.display = 'block';
+    takeSnapshot('daily');
 
     $('#prevDay').addEventListener('click', function () { currentISO = shiftISO(currentISO, -1); renderBoard(); });
     $('#nextDay').addEventListener('click', function () { currentISO = shiftISO(currentISO, 1); renderBoard(); });
