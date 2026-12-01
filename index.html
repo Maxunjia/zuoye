@@ -1344,29 +1344,75 @@ function renderHomeworkDoc(model) {
     return btoa(bin);
   }
 
-  function exportDocx() {
+  function buildDocFile() {
     var m = paperModel(currentISO);
-    if (!m.sections.length) { toast('还没有录入作业内容'); return; }
+    if (!m.sections.length) { toast('还没有录入作业内容'); return null; }
     var bytes = renderHomeworkDoc(m);
     var name = fileNameFor(currentISO);
+    return {
+      b64: bytesToBase64(bytes),
+      blob: new Blob([bytes], { type: MIME }),
+      name: name
+    };
+  }
 
-    if (window.AndroidBridge && window.AndroidBridge.saveFile) {
-      try { window.AndroidBridge.saveFile(bytesToBase64(bytes), name, MIME); return; } catch (e) { /* 落到下载 */ }
-    }
+  function canShareFiles(f) {
+    if (window.AndroidBridge && window.AndroidBridge.shareFile) return true;
+    if (!navigator.canShare) return false;
+    try { return navigator.canShare({ files: [new File([f.blob], f.name, { type: MIME })] }); }
+    catch (e) { return false; }
+  }
 
-    var blob = new Blob([bytes], { type: MIME });
+  function exportDocx() {
+    var f = buildDocFile();
+    if (!f) return;
+    if (!canShareFiles(f)) { downloadBlob(f.blob, f.name); return; }
+    openExportSheet(f);
+  }
 
-    try {
-      var file = new File([blob], name, { type: MIME });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+  function openExportSheet(f) {
+    var box = h('div', {});
+    box.appendChild(h('div', { class: 'hint', text: '已生成：' + f.name }));
+
+    var send = h('button', {
+      class: 'btn primary', style: 'height:50px;width:100%;margin-top:14px',
+      text: '发到微信（远程打印用）'
+    });
+    send.addEventListener('click', function () {
+      closeSheet();
+      if (window.AndroidBridge && window.AndroidBridge.shareFile) {
+        try { window.AndroidBridge.shareFile(f.b64, f.name, MIME); return; } catch (e) { /* 落到网页分享 */ }
+      }
+      try {
+        var file = new File([f.blob], f.name, { type: MIME });
         navigator.share({ files: [file], title: '今日作业任务板' }).catch(function (err) {
           if (err && err.name === 'AbortError') return;
-          downloadBlob(blob, name);
+          downloadBlob(f.blob, f.name);
         });
-        return;
+      } catch (e) {
+        downloadBlob(f.blob, f.name);
       }
-    } catch (e) { /* 走下载 */ }
-    downloadBlob(blob, name);
+    });
+
+    var save = h('button', {
+      class: 'btn secondary', style: 'height:50px;width:100%;margin-top:10px',
+      text: '保存到手机'
+    });
+    save.addEventListener('click', function () {
+      closeSheet();
+      if (window.AndroidBridge && window.AndroidBridge.saveFile) {
+        try { window.AndroidBridge.saveFile(f.b64, f.name, MIME); return; } catch (e) { /* 落到下载 */ }
+      }
+      downloadBlob(f.blob, f.name);
+    });
+
+    box.appendChild(send);
+    box.appendChild(save);
+    box.appendChild(h('div', {
+      class: 'hint', style: 'margin-top:14px',
+      text: '远程打印：在微信里发给「文件传输助手」，再打开 EPSON 小程序 →「从聊天记录打印」→ 选这个文件。打印机通电联网就能打，人在不在家都行。'
+    }));
+    openSheet('作业单已生成', box);
   }
 
   function downloadBlob(blob, name) {
