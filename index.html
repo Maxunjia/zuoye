@@ -586,7 +586,7 @@ function renderHomeworkDoc(model) {
   'use strict';
 
   var KEY = 'hw_board_v2';
-  var VERSION = 'v1.6 · 2026-12-01';
+  var VERSION = 'v1.9 · 2026-12-03';
   var WEEK = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
   var MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
@@ -722,10 +722,45 @@ function renderHomeworkDoc(model) {
     } catch (e) { /* 快照失败不影响主流程 */ }
   }
 
-  function seedItems(cat) {
+  // 找 iso 之前最近一天、这一栏填过的内容
+  function lastSectionItem(catId, beforeISO) {
+    var keys = Object.keys(state.days).filter(function (k) { return k < beforeISO; }).sort();
+    for (var i = keys.length - 1; i >= 0; i--) {
+      var day = state.days[keys[i]];
+      if (!day || !day.sections) continue;
+      for (var j = 0; j < day.sections.length; j++) {
+        var s = day.sections[j];
+        if (s.catId !== catId) continue;
+        var filled = s.items.filter(isFilled);
+        var pick = filled.length ? filled[0] : s.items[0];
+        if (pick) return pick;
+      }
+    }
+    return null;
+  }
+
+  function nextNum(v) {
+    var n = parseInt(String(v || '').replace(/[^\d]/g, ''), 10);
+    return isNaN(n) ? '' : String(n + 1);
+  }
+
+  function seedItems(cat, iso) {
     var daily = cat.daily !== false;
-    if (cat.kind === 'minutes') return daily ? [{ t: '练字', m: '20' }] : [{ t: '' }];
-    if (cat.kind === 'pageDay') return daily ? [{ t: '数感小超市', p: '', d: '' }] : [{ t: '' }];
+    var prev = lastSectionItem(cat.id, iso || todayISO());
+
+    if (cat.kind === 'minutes') {
+      if (!daily) return [{ t: '' }];
+      return [{ t: (prev && prev.t) || '练字', m: (prev && prev.m) || '20' }];
+    }
+
+    if (cat.kind === 'pageDay') {
+      if (!daily) return [{ t: '' }];
+      var item = { t: (prev && prev.t) || '数感小超市' };
+      item.p = (prev && String(prev.p || '').trim()) ? nextNum(prev.p) : '1';
+      item.d = (prev && String(prev.d || '').trim()) ? nextNum(prev.d) : '1';
+      return [item];
+    }
+
     var n = cat.rows == null ? 1 : cat.rows, out = [];
     for (var i = 0; i < n; i++) out.push({ t: '' });
     return out;
@@ -738,7 +773,7 @@ function renderHomeworkDoc(model) {
       end: state.defEnd || '',
       remark: '',
       sections: state.cats.map(function (c) {
-        return { catId: c.id, name: c.name, kind: c.kind || 'normal', items: seedItems(c) };
+        return { catId: c.id, name: c.name, kind: c.kind || 'normal', items: seedItems(c, iso) };
       })
     };
   }
@@ -755,7 +790,7 @@ function renderHomeworkDoc(model) {
       if (!have[c.id]) {
         var byName = d.sections.filter(function (s) { return s.name === c.name; })[0];
         if (byName) { byName.catId = c.id; byName.kind = c.kind; }
-        else d.sections.push({ catId: c.id, name: c.name, kind: c.kind || 'normal', items: seedItems(c) });
+        else d.sections.push({ catId: c.id, name: c.name, kind: c.kind || 'normal', items: seedItems(c, iso) });
       }
     });
     return d;
@@ -1067,7 +1102,7 @@ function renderHomeworkDoc(model) {
         if (state.cats[ci].id === sec.catId) { catCfg = state.cats[ci]; break; }
       }
       var isEmptySec = !sec.items.some(isFilled);
-      if (isEmptySec && catCfg && catCfg.collapse) { collapsed.push({ sec: sec, si: si }); return; }
+      if (isEmptySec && !sec.open && catCfg && catCfg.collapse) { collapsed.push({ sec: sec, si: si }); return; }
 
       var card = h('section', { class: 'card', 'data-si': si });
       card.appendChild(h('div', { class: 'card-head' }, [
@@ -1129,9 +1164,11 @@ function renderHomeworkDoc(model) {
         text: '＋ ' + x.sec.name,
         onclick: function () {
           var d2 = ensureDay(currentISO);
-          d2.sections[x.si].items.push({ t: '' });
+          var sec2 = d2.sections[x.si];
+          sec2.open = true;
+          if (!sec2.items.length) sec2.items.push({ t: '' });
           saveNow();
-          focusTarget = { si: x.si, ii: d2.sections[x.si].items.length - 1 };
+          focusTarget = { si: x.si, ii: sec2.items.length - 1 };
           renderBoard();
         }
       }));
@@ -1703,7 +1740,7 @@ function renderHomeworkDoc(model) {
       list.appendChild(h('div', { class: 'cat-block' }, [
         h('div', { class: 'cat-line' }, [inp, delBtn]),
         h('div', { class: 'cat-sub' }, [
-          h('span', { class: 'kind-tag', text: c.kind === 'pageDay' ? '页/天' : (c.kind === 'minutes' ? '分钟' : '普通') }),
+          h('span', { class: 'kind-tag', text: c.kind === 'pageDay' ? '页/天 每天+1' : (c.kind === 'minutes' ? '分钟' : '普通') }),
           dailyBox
         ])
       ]));
